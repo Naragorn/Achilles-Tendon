@@ -67,6 +67,9 @@ namespace AchillesTendon.Logic
 
         public LegSide Side;
         public HitDamageType DamageType;
+
+        /// <summary>The touching part of the weapon is its cutting edge or point (a collider of a slash or pierce damager).</summary>
+        public bool ByEdge;
         public Vec3 ContactPoint;
 
         /// <summary>False if the foot bone on the hit side could not be found.</summary>
@@ -128,10 +131,14 @@ namespace AchillesTendon.Logic
 
     public static class DamageTypeFilter
     {
-        /// <summary>Only a blade cuts a tendon: slash and pierce, never blunt.</summary>
-        public static bool IsAllowed(HitDamageType hit)
+        /// <summary>
+        /// Only a blade cuts a tendon: slash and pierce, and a blunt contact when the weapon touched with its cutting
+        /// edge or point. The game deals Blunt for many contacts of a blade (headset run 2026-11-28: 62 katana swings
+        /// in the heel zone were Blunt with 0.1 to 0.4 damage, 13 were cuts). A mace, a pommel, a fist or a kick: never.
+        /// </summary>
+        public static bool IsAllowed(HitDamageType hit, bool byEdge)
         {
-            return hit == HitDamageType.Slash || hit == HitDamageType.Pierce;
+            return hit == HitDamageType.Slash || hit == HitDamageType.Pierce || (hit == HitDamageType.Blunt && byEdge);
         }
     }
 
@@ -190,7 +197,7 @@ namespace AchillesTendon.Logic
             {
                 return HeelHitRejection.NoAnkle;
             }
-            if (!DamageTypeFilter.IsAllowed(input.DamageType))
+            if (!DamageTypeFilter.IsAllowed(input.DamageType, input.ByEdge))
             {
                 return HeelHitRejection.DamageTypeNotAllowed;
             }

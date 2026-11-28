@@ -12,6 +12,9 @@ namespace AchillesTendon.Logic
         public string DamageType;
         public float Damage;
 
+        /// <summary>The part of the weapon that touched, when known (shown after the damage).</summary>
+        public string WeaponPart;
+
         /// <summary>
         /// Angle between the game's impactVelocity and the target's facing, logged
         /// for comparison only; its sign convention is not verified (see README).
@@ -37,7 +40,7 @@ namespace AchillesTendon.Logic
             return verdict
                 + " | target=" + e.Target
                 + " | part=" + e.PartName + " type=" + e.PartType + " section=" + e.PartSection
-                + " | damage=" + e.DamageType + " " + e.Damage.ToString("0.00", Culture)
+                + " | damage=" + e.DamageType + " " + e.Damage.ToString("0.00", Culture) + (string.IsNullOrEmpty(e.WeaponPart) ? string.Empty : " by " + e.WeaponPart)
                 + " | zone dist=" + distance + " r=" + e.ZoneRadius.ToString("0.000", Culture) + "m"
                 + " | angleFromBehind=" + Degrees(e.Result.AttackAngle)
                 + " max=" + e.MaxHitAngle.ToString("0", Culture) + "°"

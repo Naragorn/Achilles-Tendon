@@ -85,9 +85,11 @@ Pure logic in `src/AchillesTendon/Logic`, unit-tested without the game. Checks i
 1. `NotPlayerVsNpc` - attacker must be the player and the target an NPC. NPC vs NPC, any hit on the player and hits from an unknown source never count (with `Debug Logging` only a one-line `skip (NotPlayerVsNpc)` note). A creature hitting itself (`SelfHit`, checked before this, e.g. a lying NPC touching its own body with its weapon, or the player hitting themself) never counts and is not logged at all
 2. `NotLegPart` - hit part is `LeftLeg/RightLeg/LeftFoot/RightFoot`
 3. `NoAnkle` - the foot part on that side exists
-4. `DamageTypeNotAllowed` - per "Allowed Damage Types" (blunt never counts)
+4. `DamageTypeNotAllowed` - slash and pierce count; a blunt contact counts only when the weapon touched with its cutting edge or point (the touching collider belongs to a slash or pierce damager, `GameAdapters.TouchedByEdge`). A mace, a pommel, a fist or a kick never count. The log shows the touching part: `damage=Blunt 0.22 by Blade (edge)`.
 5. `OutsideHeelZone` - contact point within the zone sphere: center = ankle + back offset (opposite the NPC's horizontal facing) + height offset
 6. `AttackAngleUndetermined` / `AttackAngleTooFrontal` - horizontal angle between "straight behind the NPC" and the direction to the attacker ≤ Max Hit Angle
+
+**Blunt contacts of the edge count (v0.8.12, Nadi 2026-11-28 "go"):** the headset run of 2026-11-28 (19:53-20:20) had 62 swings of the held katana inside the heel zone that the game dealt as Blunt (0.1 to 0.4 damage, swing up to 8 m/s; none was a kick), against 13 counted cuts. Not verified in the game: that those contacts came from the blade's collider and not from the handle. The new log field shows it in the next run.
 
 **Heel Zone Size 10 cm (v0.8.8, Nadi 2026-11-24, was 8 cm):** the Windows run of 2026-11-23 (21:26-21:46, Debug Logging on) had 2 heel cuts that worked and one slash on the foot that missed by 1.5 cm (9.5 cm from the centre, from behind); the other leg contacts were thighs (46-77 cm away) or contacts the game called `Blunt` (two at 3 and 7 cm). Saved by index: a player's saved 8 cm stays until set in the menu.
 

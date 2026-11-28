@@ -8,7 +8,7 @@ Achilles in Greek myth and Krishna in Indian myth both fell to a single strike a
 
 ## What it does
 
-- **The cut.** Slash or stab the back of an enemy's heel, from behind or the side. Blunt hits and hits from the front don't count. Held weapons, thrown blades and spells all work.
+- **The cut.** Slash or stab the back of an enemy's heel, from behind or the side. A mace, a fist or a kick don't count, and neither do hits from the front. A blade counts with any part of its edge, however the game scores the contact. Held weapons, thrown blades and spells all work.
 - **Instant death.** Half of all cuts kill on the spot. The enemy drops with the game's own death animation, and it counts as your kill.
 - **Down for good.** The survivors cry out with their death sound as they go down and never stand up again. Each one rolls its own pose: most sit down and crawl on their back (half of them clutching their chest), some (30 %) fall to their knees and fight on kneeling, and a few (5 %) fall flat and lie still.
 - **Slow to turn.** Crawling and kneeling enemies turn toward you at a quarter of the normal speed, so you can circle them.

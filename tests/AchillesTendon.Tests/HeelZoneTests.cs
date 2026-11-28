@@ -45,7 +45,7 @@ namespace AchillesTendon.Tests
         [InlineData(HitDamageType.Other, false)]
         public void IsAllowed(HitDamageType hit, bool expected)
         {
-            Assert.Equal(expected, DamageTypeFilter.IsAllowed(hit));
+            Assert.Equal(expected, DamageTypeFilter.IsAllowed(hit, false));
         }
     }
 

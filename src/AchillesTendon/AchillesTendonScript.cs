@@ -189,7 +189,7 @@ namespace AchillesTendon
         {
             var part = GameAdapters.HitPart(hit);
             var attacker = GameAdapters.Attacker(hit);
-            var input = GameAdapters.BuildInput(creature, hit, part, attacker);
+            var input = GameAdapters.BuildInput(creature, hit, part, attacker, out var weaponPart);
             var settings = ModOptions.CurrentHeelHitSettings();
             var result = HeelHitClassifier.Classify(input, settings);
 
@@ -219,6 +219,7 @@ namespace AchillesTendon
                     PartSection = part != null ? part.section.ToString() : "none",
                     DamageType = hit.damageStruct.damageType.ToString(),
                     Damage = hit.damageStruct.damage,
+                    WeaponPart = weaponPart,
                     ImpactVelocityAngle = Vec3.AngleDegrees(
                         input.TargetForward.Flattened, GameAdapters.ToVec3(hit.impactVelocity).Flattened),
                     Result = result,

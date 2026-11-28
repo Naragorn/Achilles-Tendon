@@ -143,9 +143,83 @@ namespace AchillesTendon
             return id + " #" + creature.GetInstanceID();
         }
 
-        public static HeelHitInput BuildInput(Creature target, CollisionInstance hit, RagdollPart part, Creature attacker)
+        /// <summary>
+        /// Whether the weapon touched with its cutting edge or point: the touching collider (CollisionInstance names it)
+        /// belongs to one of the weapon's slash or pierce damagers (a damager's own collider, else its group's). False for
+        /// a fist, a kick or a spell (no item). <paramref name="part"/> names the touching part for the log.
+        /// </summary>
+        public static bool TouchedByEdge(CollisionInstance hit, out string part)
+        {
+            part = null;
+            var handler = hit.damageStruct.damager != null ? hit.damageStruct.damager.collisionHandler : null;
+            if (handler == null && hit.sourceColliderGroup != null)
+            {
+                handler = hit.sourceColliderGroup.collisionHandler;
+            }
+            var item = handler != null ? handler.item : null;
+            if (item == null)
+            {
+                return false;
+            }
+            if (TryEdgeOf(item, hit.sourceCollider, out var edge) || TryEdgeOf(item, hit.targetCollider, out edge))
+            {
+                var collider = OwnsCollider(item, hit.sourceCollider) ? hit.sourceCollider : hit.targetCollider;
+                part = collider.name + (edge ? " (edge)" : " (no edge)");
+                return edge;
+            }
+            part = "unknown part";
+            return false;
+        }
+
+        private static bool TryEdgeOf(Item item, Collider collider, out bool edge)
+        {
+            edge = false;
+            if (!OwnsCollider(item, collider))
+            {
+                return false;
+            }
+            foreach (var handler in item.collisionHandlers)
+            {
+                foreach (var damager in handler.damagers)
+                {
+                    var modifier = damager != null && damager.data != null ? damager.data.damageModifierData : null;
+                    if (modifier == null || (modifier.damageType != DamageType.Slash && modifier.damageType != DamageType.Pierce))
+                    {
+                        continue;
+                    }
+                    if (damager.colliderOnly != null ? damager.colliderOnly == collider
+                        : damager.colliderGroup != null && damager.colliderGroup.colliders.Contains(collider))
+                    {
+                        edge = true;
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static bool OwnsCollider(Item item, Collider collider)
+        {
+            if (collider == null)
+            {
+                return false;
+            }
+            foreach (var group in item.colliderGroups)
+            {
+                if (group != null && group.colliders.Contains(collider))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public static HeelHitInput BuildInput(Creature target, CollisionInstance hit, RagdollPart part, Creature attacker, out string weaponPart)
         {
             var side = SideOf(part);
+            // Only looked up for what can use it: a blunt contact on a leg.
+            weaponPart = null;
+            var byEdge = side != LegSide.None && hit.damageStruct.damageType == DamageType.Blunt && TouchedByEdge(hit, out weaponPart);
             var foot = FootOf(target, side);
             var input = new HeelHitInput
             {
@@ -154,6 +228,7 @@ namespace AchillesTendon
                 AttackerIsTarget = attacker != null && attacker == target,
                 Side = side,
                 DamageType = ToHitDamageType(hit.damageStruct.damageType),
+                ByEdge = byEdge,
                 ContactPoint = ToVec3(hit.contactPoint),
                 HasAnkle = foot != null,
                 TargetPosition = ToVec3(target.transform.position),
