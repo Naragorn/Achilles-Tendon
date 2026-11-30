@@ -1,0 +1,57 @@
+# A crawler knocked over goes back into its crawl pose without the game's get-up clip (v0.8.13, Nadi 2026-11-30: "go 1").
+# Before, the game's stand-up stood it up to full height (hips 0.84 m) and the crawl pose dropped it again within 0.3 s
+# (probe harness/probe/state-changes.txt section E, run 20261130-094226). Now it stays down while it falls, then the pins
+# fade in over the game's stand-up time into the crawl pose. The hips height per frame is in the probe's FRAME lines.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+player-invincible true
+
+# 1. Sitting crawler thrown over.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 3
+mark
+npc-tk-throw speed=3
+await-log 3 KNOCKED DOWN | HumanMale
+await-log 10 | lies still, pins fade in over
+await-log 6 | done
+expect-no-log GET-UP CANCELLED
+expect-npc state Alive within=0.5
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# 2. Kneeler thrown over, once its fall forward is over.
+set-option AchillesTendon "Kneel Chance" 1
+spawn-npc HumanMale distance=3.5 angle=-60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log FALL FORWARD | HumanMale
+wait 4
+mark
+npc-tk-throw speed=3
+await-log 3 KNOCKED DOWN | HumanMale
+await-log 10 | lies still, pins fade in over
+await-log 6 | done
+expect-no-log GET-UP CANCELLED
+expect-npc state Alive within=0.5
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+expect-no-log Exception
+quit

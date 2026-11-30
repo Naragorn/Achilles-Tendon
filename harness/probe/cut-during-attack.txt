@@ -1,0 +1,37 @@
+# Probe: a light heel cut in the middle of the NPC's own swing (2026-11-30). The game cancels a running attack only for
+# a hit of 5-10 % of the NPC's health (BrainModuleMelee.OnDamageReceived; 8 % for HumanMedium, 4 of 50), so a cut of
+# 0.3 (what the game deals for a blade's edge it scores as blunt) leaves the swing running. FRAME lines (CUT window)
+# show whether the full-body attack clip holds the NPC up over its crawl pose; filmed. Max Hit Angle 180, so the cut
+# counts although the NPC faces the player it attacks. NPC ATTACK lines time the cut. Run before and after a fix.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Max Hit Angle" 180
+player-invincible true
+
+spawn-npc HumanMale distance=1.6 angle=0 facing=0 brain=HumanMedium container=CivilianMeleeSword
+record-start cut-mid-swing fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+mark
+await-log 20 NPC ATTACK | HumanMale
+hit-npc LeftFoot type=Slash damage=0.3
+expect-log [AchillesTendon] COLLAPSE
+wait 3
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+expect-no-log Exception
+quit

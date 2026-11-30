@@ -20,6 +20,20 @@ namespace AchillesTendon.Logic
         InstantDeath = 1,
     }
 
+    /// <summary>How a crippled NPC is let up when the mod is turned off with Stand Up When Disabled (v0.8.13).</summary>
+    public enum ReleaseAction
+    {
+        /// <summary>Lying on the ground already: the hold goes, and the game's own stand-up gets it up.</summary>
+        RemoveHold,
+
+        /// <summary>
+        /// Crawl pose, a standing ragdoll held low: ending the crawl in place snapped the animator to the standing pose
+        /// in one frame and the body sprang up without a get-up. It is put on the ground first (the game's knock-down),
+        /// then the hold goes, and the game's own stand-up gets it up.
+        /// </summary>
+        KnockDownThenRemoveHold,
+    }
+
     /// <summary>What to do with a crippled creature this frame.</summary>
     public enum CrippleAction
     {
@@ -37,6 +51,49 @@ namespace AchillesTendon.Logic
 
         /// <summary>Stop tracking it without touching it (dead or despawned; the game already cleared the hold).</summary>
         Forget,
+    }
+
+    /// <summary>What a crawler (sitting or kneeling) does this frame when it may have been knocked over.</summary>
+    public enum CrawlerStep
+    {
+        /// <summary>Up in its crawl pose: crawl.</summary>
+        Crawl,
+
+        /// <summary>Knocked over and still falling, or held by something else: it stays down; the game must not stand it up.</summary>
+        StayDown,
+
+        /// <summary>Lies still: back into the crawl pose without the game's get-up clip; the pins start limp.</summary>
+        StartReturn,
+
+        /// <summary>On its way back: the pins fade in as in the game's own stand-up.</summary>
+        Return,
+
+        /// <summary>Back: the game's own pins, then the crawl as usual.</summary>
+        EndReturn,
+    }
+
+    /// <summary>A crawler that may have been knocked over, as plain values taken from the game.</summary>
+    public struct CrawlerState
+    {
+        /// <summary>The ragdoll is destabilized: knocked over.</summary>
+        public bool KnockedOver;
+
+        /// <summary>The game's own stand-up runs (Ragdoll.standingUp).</summary>
+        public bool GettingUp;
+
+        /// <summary>It lies still on the ground (Creature.fallState StabilizedOnGround), what the game's stand-up waits for.</summary>
+        public bool LiesStill;
+
+        /// <summary>Grabbed, held by telekinesis, under another no-stand-up hold, swimming or knocked out: the game would not stand it up either.</summary>
+        public bool HeldElsewhere;
+
+        /// <summary>The return into the crawl pose runs.</summary>
+        public bool Returning;
+
+        public float SinceReturn;
+
+        /// <summary>How long the pins fade in: the game's own stand-up time (Ragdoll.preStandUpDuration).</summary>
+        public float ReturnDuration;
     }
 
     /// <summary>Rotation drive of one animation pin (Ragdoll.Bone.SetPinRotationForce).</summary>
@@ -92,6 +149,29 @@ namespace AchillesTendon.Logic
             return result.IsHeelHit && !targetIsPlayer && !targetIsKilled && !alreadyCrippled;
         }
 
+        /// <summary>Stand Up When Disabled: every crippled NPC gets up through the game's own stand-up (2026-11-30).</summary>
+        public static ReleaseAction ReleaseFor(bool crawling)
+        {
+            return crawling ? ReleaseAction.KnockDownThenRemoveHold : ReleaseAction.RemoveHold;
+        }
+
+        /// <summary>
+        /// A crawler knocked over goes back into its crawl pose without the game's get-up clip (Nadi, 2026-11-30): that clip
+        /// raised it to full height before the crawl pose dropped it again. It stays down while it falls, then returns.
+        /// </summary>
+        public static CrawlerStep CrawlerStepFor(CrawlerState state)
+        {
+            if (state.KnockedOver || state.GettingUp)
+            {
+                return state.KnockedOver && state.LiesStill && !state.HeldElsewhere ? CrawlerStep.StartReturn : CrawlerStep.StayDown;
+            }
+            if (state.Returning)
+            {
+                return state.SinceReturn >= state.ReturnDuration ? CrawlerStep.EndReturn : CrawlerStep.Return;
+            }
+            return CrawlerStep.Crawl;
+        }
+
         /// <summary>Per-frame decision for one crippled creature.</summary>
         public static CrippleAction Decide(CrippledCreatureState state, bool tendonEnabled, bool standUpWhenDisabled, DownedPose pose)
         {
@@ -106,8 +186,8 @@ namespace AchillesTendon.Logic
             }
             if (pose == DownedPose.Crawl)
             {
-                // Crawling needs a standing ragdoll: a knocked-down NPC is left to get up
-                // by itself, then the crawl blend holds it low again.
+                // Crawling needs a standing ragdoll: a crawler knocked over is brought back into
+                // the crawl pose by the controller (CrawlerStepFor), not knocked down again.
                 return CrippleAction.HoldCrawl;
             }
             return state.IsDown ? CrippleAction.HoldDown : CrippleAction.Collapse;

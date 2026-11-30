@@ -51,6 +51,13 @@ namespace AchillesTendon
         // Clutch Chest Chance, rolled per sitting crawler when its tendon is cut: these lie back plainly.
         private readonly HashSet<Creature> plainLying = new HashSet<Creature>();
 
+        // Debug Logging only: FRAME lines after each visible switch (PoseTrace).
+        private readonly PoseTrace trace = new PoseTrace();
+
+        // Crawlers knocked over and not yet back in their crawl pose, and since when the return runs (CrawlerStepFor).
+        private readonly HashSet<Creature> knockedDown = new HashSet<Creature>();
+        private readonly Dictionary<Creature, float> returning = new Dictionary<Creature, float>();
+
         // Diagnosis of the fast turn after a hit from behind (Debug Logging, TURN lines): when the watch
         // started and the yaw seen in the last frame.
         private readonly Dictionary<Creature, float> turnWatch = new Dictionary<Creature, float>();
@@ -71,6 +78,8 @@ namespace AchillesTendon
         public void Cripple(Creature creature)
         {
             crippled.Add(creature);
+            trace.Watch(creature, "CUT", 3f);
+            CancelAttack(creature);
             var roll = UnityEngine.Random.value;
             var pose = CrippleRules.PoseFor(ModOptions.LieFlatChance, roll);
             poses[creature] = pose;
@@ -204,6 +213,9 @@ namespace AchillesTendon
         /// <summary>Crippled and in the crawl pose (a standing ragdoll kept low).</summary>
         public bool IsCrawling(Creature creature) => crawling.Contains(creature);
 
+        /// <summary>Crawling and up in the crawl pose: not knocked over and not on its way back (only then it swings).</summary>
+        public bool IsCrawlingUp(Creature creature) => crawling.Contains(creature) && !knockedDown.Contains(creature);
+
         /// <summary>Crippled and either crawling or lying on the ground.</summary>
         public bool IsDowned(Creature creature) => crawling.Contains(creature) || (crippled.Contains(creature) && StateOf(creature).IsDown);
 
@@ -236,13 +248,8 @@ namespace AchillesTendon
                         ModLog.Verbose("RE-COLLAPSE | " + GameAdapters.Label(creature) + " | was getting up while crippled");
                         break;
                     case CrippleAction.Release:
-                        StopCrawl(creature);
-                        Release(creature);
-                        crippled.Remove(creature);
-                        poses.Remove(creature);
-                        kneel.Remove(creature);
-                        plainLying.Remove(creature);
-                        ModLog.Verbose("RELEASE | " + GameAdapters.Label(creature) + " | feature off, may stand up");
+                        LetUp(creature);
+                        Untrack(creature);
                         break;
                     case CrippleAction.Forget:
                         if (creature != null)
@@ -254,40 +261,77 @@ namespace AchillesTendon
                             }
                             StopCrawl(creature);
                         }
-                        crawling.Remove(creature);
-                        meleeBefore.Remove(creature);
-                        turnSpeedBefore.Remove(creature);
-                        gaitMoving.Remove(creature);
-                        lastPoseLog.Remove(creature);
-                        crippled.Remove(creature);
-                        poses.Remove(creature);
-                        kneel.Remove(creature);
-                        plainLying.Remove(creature);
+                        Untrack(creature);
                         break;
                 }
             }
         }
 
-        /// <summary>Lets every crippled NPC stand up again (mod disabled or unloaded).</summary>
+        /// <summary>After the animator ran: the FRAME lines of Debug Logging.</summary>
+        public void LateUpdate()
+        {
+            trace.LateUpdate();
+        }
+
+        /// <summary>
+        /// Lets every crippled NPC up again (mod disabled or unloaded), the same way as Release and Forget. The game
+        /// 1.3.2 never calls ScriptDisable or ScriptUnload (no caller in ThunderRoad.dll), so this only runs if a later
+        /// version or another mod does.
+        /// </summary>
         public void ReleaseAll()
         {
-            foreach (var creature in crippled)
+            scratch.Clear();
+            scratch.AddRange(crippled);
+            foreach (var creature in scratch)
             {
-                if (creature != null && !creature.isKilled)
+                if (StateOf(creature).Exists && !creature.isKilled)
+                {
+                    LetUp(creature);
+                }
+                else if (creature != null)
                 {
                     StopCrawl(creature);
-                    Release(creature);
                 }
+                Untrack(creature);
             }
-            crippled.Clear();
-            poses.Clear();
-            kneel.Clear();
-            plainLying.Clear();
-            crawling.Clear();
-            meleeBefore.Clear();
-            turnSpeedBefore.Clear();
-            gaitMoving.Clear();
-            lastPoseLog.Clear();
+            trace.Clear();
+        }
+
+        // Mod off with Stand Up When Disabled: the NPC gets up through the game's own stand-up
+        // (BrainModuleHitReaction.OnCycle, once it lies still and no hold is left). A crawler is a standing ragdoll held
+        // low: ending its crawl in place set the animator's Height from the crawl value to 1 in one frame and the body
+        // sprang up without a get-up. It is put on the ground first (CrippleRules.ReleaseFor), which also gives its legs
+        // the game's pins back (Ragdoll.SetState), and the clips the mod may have started end with the game's own abort
+        // (the kneeler's fall forward, a ground swing).
+        private void LetUp(Creature creature)
+        {
+            trace.Watch(creature, "RELEASE", 6f);
+            var action = CrippleRules.ReleaseFor(crawling.Contains(creature));
+            StopCrawl(creature);
+            if (action == ReleaseAction.KnockDownThenRemoveHold)
+            {
+                creature.StopAnimation(interrupt: true);
+                KnockDown(creature);
+            }
+            Release(creature);
+            ModLog.Verbose("RELEASE | " + GameAdapters.Label(creature) + " | feature off, "
+                + (action == ReleaseAction.KnockDownThenRemoveHold ? "put on the ground, " : string.Empty) + "the game stands it up");
+        }
+
+        // Every per-NPC record is dropped here, so no exit path (Release, Forget, ReleaseAll) leaves one behind.
+        private void Untrack(Creature creature)
+        {
+            crippled.Remove(creature);
+            poses.Remove(creature);
+            kneel.Remove(creature);
+            plainLying.Remove(creature);
+            crawling.Remove(creature);
+            meleeBefore.Remove(creature);
+            turnSpeedBefore.Remove(creature);
+            gaitMoving.Remove(creature);
+            lastPoseLog.Remove(creature);
+            knockedDown.Remove(creature);
+            returning.Remove(creature);
         }
 
         private static CrippledCreatureState StateOf(Creature creature)
@@ -306,12 +350,18 @@ namespace AchillesTendon
 
         private void Collapse(Creature creature)
         {
+            KnockDown(creature);
+            Hold(creature);
+        }
+
+        // The game's own knock-down, the calls Creature.PushFallback makes.
+        private static void KnockDown(Creature creature)
+        {
             if (creature.ragdoll.standingUp)
             {
                 creature.ragdoll.CancelGetUp(resetState: false);
             }
             creature.ragdoll.SetState(Ragdoll.State.Destabilized);
-            Hold(creature);
         }
 
         // Crawl pose, the same animator settings Burning uses for a burning NPC that drops:
@@ -323,17 +373,42 @@ namespace AchillesTendon
         private void Crawl(Creature creature, float speedFactor)
         {
             LogPose(creature);
-            if (creature.brain != null)
+            // Knocked over (a hard hit, a kick, a push): down until it lies still, then back into the crawl pose without the
+            // game's get-up clip (CrippleRules.CrawlerStepFor). Meanwhile it does not move, its legs keep the game's pins
+            // and it does not swing (IsCrawlingUp).
+            var step = CrippleRules.CrawlerStepFor(CrawlerStateOf(creature));
+            switch (step)
             {
-                creature.brain.RemoveNoStandUpModifier(this);
+                case CrawlerStep.StayDown:
+                    StayDown(creature);
+                    break;
+                case CrawlerStep.StartReturn:
+                    StartReturn(creature);
+                    break;
+                case CrawlerStep.Return:
+                    FadeInPins(creature);
+                    break;
+                case CrawlerStep.EndReturn:
+                    EndReturn(creature);
+                    break;
+                default:
+                    if (creature.brain != null)
+                    {
+                        creature.brain.RemoveNoStandUpModifier(this);
+                    }
+                    break;
             }
+            var down = step == CrawlerStep.StayDown || step == CrawlerStep.StartReturn || step == CrawlerStep.Return;
             creature.SetAnimatorHeightRatio(ModOptions.CrawlBodyHeight);
             creature.animator.SetFloat(Brain.hashInjured, CrippleRules.InjuredBlend(kneel.Contains(creature), !plainLying.Contains(creature)));
-            creature.locomotion.SetAllSpeedModifiers(this, ModOptions.CrawlSpeed * speedFactor);
+            creature.locomotion.SetAllSpeedModifiers(this, down ? 0f : ModOptions.CrawlSpeed * speedFactor);
             creature.ragdoll.forcePhysic.Add(this);
             crawling.Add(creature);
-            SteadyGait(creature);
-            SetLegStrength(creature, ModOptions.LegStrength);
+            SteadyGait(creature, down);
+            if (!down)
+            {
+                SetLegStrength(creature, ModOptions.LegStrength);
+            }
             SetTurnSpeed(creature);
             // The AI's own attack clips move the whole body and raise a crawling NPC
             // upright (headless pictures), so its melee is off while crawling; swings come
@@ -355,21 +430,23 @@ namespace AchillesTendon
         // Creature.UpdateLocomotionAnimation. Decided on the raw local velocity the game
         // derives them from, not on the animator values: those are damped and, once zeroed
         // here, would only creep back up from 0.
-        private void SteadyGait(Creature creature)
+        // still: knocked over or on its way back into the crawl, where it holds its resting pose.
+        private void SteadyGait(Creature creature, bool still)
         {
             if (kneel.Contains(creature))
             {
-                KneelGait(creature);
+                KneelGait(creature, still);
                 return;
             }
             var raw = RawGait(creature);
             var was = gaitMoving.Contains(creature);
-            var moving = CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
+            var moving = !still && CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
             if (moving != was)
             {
                 ModLog.Verbose("GAIT | " + GameAdapters.Label(creature) + " | " + (moving ? "crawling" : "sitting")
                     + " | raw speed=" + raw.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + " strafe=" + raw.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                trace.Watch(creature, moving ? "GAIT crawl" : "GAIT sit", 2f);
             }
             if (moving)
             {
@@ -384,11 +461,18 @@ namespace AchillesTendon
         // Kneel pose: always the forward moving blend tree, never the idle states or
         // CrawlBackwards, which sit or lie on the back (CrawlGaitRules.KneelGait). Start/stop
         // use the same hysteresis as the steady crawl pose.
-        private void KneelGait(Creature creature)
+        private void KneelGait(Creature creature, bool still)
         {
             var raw = RawGait(creature);
             var was = gaitMoving.Contains(creature);
-            var moving = CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
+            var moving = !still && CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
+            if (moving != was)
+            {
+                ModLog.Verbose("GAIT | " + GameAdapters.Label(creature) + " | " + (moving ? "crawling" : "kneeling")
+                    + " | raw speed=" + raw.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " strafe=" + raw.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                trace.Watch(creature, moving ? "GAIT crawl" : "GAIT kneel", 2f);
+            }
             if (moving)
             {
                 gaitMoving.Add(creature);
@@ -400,6 +484,128 @@ namespace AchillesTendon
             var gait = CrawlGaitRules.KneelGait(moving, raw.x, raw.y);
             creature.animator.SetFloat(Creature.hashSpeed, gait.Speed);
             creature.animator.SetFloat(Creature.hashStrafe, gait.Strafe);
+        }
+
+        // A cut in the middle of the NPC's own swing: the game cancels a running attack only for a hit of at least 5-10 %
+        // of the NPC's health (BrainModuleMelee.OnDamageReceived; 5 % easy, 8 % medium, 10 % hard brains, bas.jsondb
+        // 1.3.2), so after a lighter cut (a blade's edge the game scores as blunt deals 0.1-0.4) the full-body attack
+        // clip played on and could hold the NPC upright over its crawl pose until the swing ended. The module's own
+        // cancel, the call that damage check makes.
+        private static void CancelAttack(Creature creature)
+        {
+            var melee = Melee(creature);
+            if (melee == null || creature.brain == null || !creature.brain.isAttacking)
+            {
+                return;
+            }
+            melee.StopAttack(melee, melee.attack, melee.attackCount);
+            ModLog.Verbose("ATTACK CANCELLED | " + GameAdapters.Label(creature) + " | cut during its swing");
+        }
+
+        private CrawlerState CrawlerStateOf(Creature creature)
+        {
+            var ragdoll = creature.ragdoll;
+            var isReturning = returning.TryGetValue(creature, out var since);
+            return new CrawlerState
+            {
+                KnockedOver = ragdoll.state == Ragdoll.State.Destabilized,
+                GettingUp = ragdoll.standingUp,
+                LiesStill = creature.fallState == Creature.FallState.StabilizedOnGround,
+                HeldElsewhere = ragdoll.isGrabbed || ragdoll.isTkGrabbed || creature.isSwimming || HeldDownByOthers(creature) || KnockedOut(creature),
+                Returning = isReturning,
+                SinceReturn = isReturning ? UnityEngine.Time.time - since : 0f,
+                ReturnDuration = ragdoll.preStandUpDuration,
+            };
+        }
+
+        // Another system's no-stand-up hold (electrocution, a gravity zone, being grabbed): the game would not stand it
+        // up now either.
+        private bool HeldDownByOthers(Creature creature)
+        {
+            if (creature.brain == null)
+            {
+                return false;
+            }
+            foreach (var holder in creature.brain.noStandupModifiers)
+            {
+                if (!ReferenceEquals(holder, this))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Knocked out by a hard blow: the game's own stand-up waits out BrainModuleHitReaction's knockout time first.
+        private static bool KnockedOut(Creature creature)
+        {
+            var instance = creature.brain != null ? creature.brain.instance : null;
+            var hitReaction = instance != null ? instance.GetModule<BrainModuleHitReaction>(autoAddModuleIfMissing: false) : null;
+            return hitReaction != null && UnityEngine.Time.time - hitReaction.knockoutTime <= hitReaction.knockoutDuration;
+        }
+
+        // Knocked over: it stays down until it lies still. If the game's stand-up began anyway, it is cancelled the
+        // game's own way, which puts the body down again: its get-up clip is what raised the crawler to full height
+        // (hips 0.84 m, run 20261130-094226) before the crawl pose dropped it within 0.3 s.
+        private void StayDown(Creature creature)
+        {
+            returning.Remove(creature);
+            if (creature.ragdoll.standingUp)
+            {
+                creature.ragdoll.CancelGetUp(resetState: true);
+                ModLog.Verbose("GET-UP CANCELLED | " + GameAdapters.Label(creature) + " | crawler, back down");
+            }
+            Hold(creature);
+            if (knockedDown.Add(creature))
+            {
+                ModLog.Verbose("KNOCKED DOWN | " + GameAdapters.Label(creature) + " | crawler on the ground, stays down until it lies still");
+                trace.Watch(creature, "KNOCKED DOWN", 9f);
+            }
+        }
+
+        // Lies still: back into the crawl pose the way the game's stand-up begins (Ragdoll.StandUpCoroutine moves the
+        // creature under the hips, makes the ragdoll stand, takes away the standing parts' zero gravity so the limp body
+        // stays on the ground, and starts the pins at 0), but without its get-up clip: the animator's GetUp value stays
+        // 0, so the crawl pose is what the pins pull the body into.
+        private void StartReturn(Creature creature)
+        {
+            var ragdoll = creature.ragdoll;
+            ragdoll.SetBodyPositionToHips();
+            ragdoll.SetState(Ragdoll.State.Standing);
+            ragdoll.RemovePhysicModifier(ragdoll);
+            ragdoll.SetPinForceMultiplier(0f, 0f, 0f, 0f);
+            if (creature.brain != null)
+            {
+                creature.brain.RemoveNoStandUpModifier(this);
+            }
+            returning[creature] = UnityEngine.Time.time;
+            ModLog.Verbose("BACK TO CRAWL | " + GameAdapters.Label(creature) + " | lies still, pins fade in over "
+                + ragdoll.preStandUpDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s (the game's stand-up time)");
+            trace.Watch(creature, "BACK TO CRAWL", ragdoll.preStandUpDuration + 2f);
+        }
+
+        // The game's own fade of a stand-up: its curve over its stand-up time (Ragdoll.standUpCurve, preStandUpDuration).
+        private void FadeInPins(Creature creature)
+        {
+            var ragdoll = creature.ragdoll;
+            var since = UnityEngine.Time.time - returning[creature];
+            var share = ragdoll.standUpCurve != null && ragdoll.preStandUpDuration > 0f
+                ? ragdoll.standUpCurve.Evaluate(since / ragdoll.preStandUpDuration)
+                : 1f;
+            ragdoll.SetPinForceMultiplier(share, share, share, share);
+        }
+
+        // Back in the crawl: the game's own pins at the end of a stand-up (Ragdoll.ResetPinForce); Leg Strength follows.
+        private void EndReturn(Creature creature)
+        {
+            returning.Remove(creature);
+            knockedDown.Remove(creature);
+            creature.ragdoll.ResetPinForce();
+            if (creature.brain != null)
+            {
+                creature.brain.RemoveNoStandUpModifier(this);
+            }
+            ModLog.Verbose("BACK TO CRAWL | " + GameAdapters.Label(creature) + " | done");
         }
 
         // Falls forward with one of the game's own face-down stab deaths, played as a
@@ -737,6 +943,10 @@ namespace AchillesTendon
                 : null;
         }
 
+        // Puts back what the crawl changed. Height 1 and Injured 0 are the values the game itself writes back when a
+        // creature that burned down (Burning, the same two animator values) despawns, since the game reuses the
+        // object for a new spawn. A living crawler is never left like this: LetUp knocks it down in the same frame,
+        // which sets the game's own Height and pins (Ragdoll.SetState).
         private void StopCrawl(Creature creature)
         {
             lastPoseLog.Remove(creature);

@@ -34,15 +34,51 @@ namespace AchillesTendon
         private Shader shader;
         private bool shaderResolved;
 
-        public void Update()
+        // Debug Logging only: what the markers do when their options change, and how far each heel zone sphere
+        // sits from its heel in the frame that is drawn (ZONE LAG, for a few seconds after Show Heel Zones is
+        // turned on). Evidence for the rule that nothing is shown mispositioned or after it was turned off.
+        private const float ZoneLagLogSeconds = 4f;
+        private const float StaleMarkerLogInterval = 0.5f;
+        private bool? lastShowHitMarkers;
+        private bool? lastShowHeelZones;
+        private float nextStaleMarkerLog;
+        private float zoneLagLogUntil = float.NegativeInfinity;
+        private int lastZoneLagFrame = -1;
+
+        public DebugVisualizer()
         {
-            UpdateZones();
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+            Camera.onPreRender += OnPreRender;
+        }
+
+        /// <summary>
+        /// Runs in ScriptLateUpdate: after the animator moved the feet of NPCs without physics (a sphere placed in
+        /// ScriptUpdate sat where the heel was one frame before, ZONE LAG), and after the Mod Menu applied a changed
+        /// option this frame, so a sphere turned off is gone in the frame the toggle changes.
+        /// </summary>
+        public void LateUpdate()
+        {
+            LogOptionChanges();
+            RemoveHiddenHitMarkers();
+            LogStaleMarkers();
             ExpireHitMarkers();
+            UpdateZones();
+        }
+
+        // Debug Logging only: a marker still shown while Show Hit Markers is off would be the stale state this
+        // class must never draw (the probe counts these lines).
+        private void LogStaleMarkers()
+        {
+            if (!ModOptions.ShowHitMarkers && hitMarkers.Count > 0 && Time.time >= nextStaleMarkerLog)
+            {
+                nextStaleMarkerLog = Time.time + StaleMarkerLogInterval;
+                ModLog.Verbose("HIT MARKERS | " + hitMarkers.Count + " still shown with Show Hit Markers off");
+            }
         }
 
         public void AddHitMarker(Vector3 position, bool isHeelHit)
         {
-            if (!ModOptions.ShowHitMarkers)
+            if (!DebugMarkerRules.HitMarkersVisible(ModOptions.ShowHitMarkers, ModOptions.TendonEnabled))
             {
                 return;
             }
@@ -50,6 +86,86 @@ namespace AchillesTendon
             marker.transform.position = position;
             marker.transform.localScale = Vector3.one * HitMarkerDiameter;
             hitMarkers.Add(new KeyValuePair<GameObject, float>(marker, Time.time + ModOptions.HitMarkerDuration));
+            ModLog.Verbose("HIT MARKERS | 1 added | " + hitMarkers.Count + " shown");
+        }
+
+        private void LogOptionChanges()
+        {
+            var showHitMarkers = ModOptions.ShowHitMarkers;
+            if (lastShowHitMarkers != showHitMarkers)
+            {
+                if (lastShowHitMarkers.HasValue)
+                {
+                    ModLog.Verbose("HIT MARKERS | Show Hit Markers " + (showHitMarkers ? "on" : "off") + " | " + hitMarkers.Count + " shown");
+                }
+                lastShowHitMarkers = showHitMarkers;
+            }
+            var showHeelZones = ModOptions.ShowHeelZones;
+            if (lastShowHeelZones != showHeelZones)
+            {
+                if (showHeelZones)
+                {
+                    zoneLagLogUntil = Time.time + ZoneLagLogSeconds;
+                }
+                lastShowHeelZones = showHeelZones;
+            }
+        }
+
+        private void OnBeginCameraRendering(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
+        {
+            LogZoneLag();
+        }
+
+        private void OnPreRender(Camera camera)
+        {
+            LogZoneLag();
+        }
+
+        // Runs just before a camera draws, after every update of the frame: the distance between each heel zone
+        // sphere and the zone centre computed from where the foot is now is what the eye sees as lag.
+        private void LogZoneLag()
+        {
+            try
+            {
+                if (!ModOptions.DebugLogging || zoneMarkers.Count == 0 || Time.time > zoneLagLogUntil || Time.frameCount == lastZoneLagFrame)
+                {
+                    return;
+                }
+                lastZoneLagFrame = Time.frameCount;
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                var settings = ModOptions.CurrentHeelHitSettings();
+                foreach (var pair in zoneMarkers)
+                {
+                    var creature = pair.Key;
+                    if (creature == null)
+                    {
+                        continue;
+                    }
+                    ModLog.Info("ZONE LAG | " + GameAdapters.Label(creature) + " | f=" + Time.frameCount + " | ragdoll=" + creature.ragdoll.state
+                        + " | left=" + (Lag(pair.Value[0], creature, LegSide.Left, settings) * 100f).ToString("0.00", ci) + " cm"
+                        + " right=" + (Lag(pair.Value[1], creature, LegSide.Right, settings) * 100f).ToString("0.00", ci) + " cm");
+                }
+            }
+            catch (System.Exception ex)
+            {
+                ModLog.Error("Zone lag check failed: " + ex);
+                zoneLagLogUntil = float.NegativeInfinity;
+            }
+        }
+
+        private static float Lag(GameObject marker, Creature creature, LegSide side, HeelHitSettings settings)
+        {
+            var foot = GameAdapters.FootOf(creature, side);
+            if (marker == null || foot == null || !marker.activeSelf)
+            {
+                return float.NaN;
+            }
+            var center = HeelZone.Center(
+                GameAdapters.ToVec3(foot.transform.position),
+                GameAdapters.ToVec3(creature.transform.forward),
+                settings.ZoneBackOffset,
+                settings.ZoneHeightOffset);
+            return Vector3.Distance(marker.transform.position, GameAdapters.ToVector3(center));
         }
 
         public void Clear()
@@ -66,9 +182,25 @@ namespace AchillesTendon
             hitMarkers.Clear();
         }
 
+        // Show Hit Markers (or the mod) off: every marker goes at once, not when its Hit Marker Duration runs out.
+        private void RemoveHiddenHitMarkers()
+        {
+            if (hitMarkers.Count == 0 || DebugMarkerRules.HitMarkersVisible(ModOptions.ShowHitMarkers, ModOptions.TendonEnabled))
+            {
+                return;
+            }
+            var removed = hitMarkers.Count;
+            foreach (var entry in hitMarkers)
+            {
+                Destroy(entry.Key);
+            }
+            hitMarkers.Clear();
+            ModLog.Verbose("HIT MARKERS | " + removed + " removed | " + (ModOptions.ShowHitMarkers ? "Achilles Tendon" : "Show Hit Markers") + " off");
+        }
+
         private void UpdateZones()
         {
-            if (!ModOptions.ShowHeelZones || !ModOptions.TendonEnabled)
+            if (!DebugMarkerRules.ZonesVisible(ModOptions.ShowHeelZones, ModOptions.TendonEnabled))
             {
                 if (zoneMarkers.Count > 0)
                 {
@@ -147,6 +279,7 @@ namespace AchillesTendon
                 {
                     Destroy(hitMarkers[i].Key);
                     hitMarkers.RemoveAt(i);
+                    ModLog.Verbose("HIT MARKERS | 1 expired | " + hitMarkers.Count + " shown");
                 }
             }
         }

@@ -1,0 +1,72 @@
+# Mod off with Stand Up When Disabled: a crawler gets up through the game's own stand-up, like an NPC lying flat
+# (v0.8.13). Ending the crawl in place snapped the animator's Height from 0.2 to 1 in one frame and the body sprang
+# up without a get-up (probe harness/probe/state-changes.txt, FRAME lines). Now it is put on the ground first.
+# Also: hit markers go in the frame Show Hit Markers is turned off, not when their duration runs out.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Stand Up When Disabled" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# 1. Sitting crawler: on the ground first, then the game stands it up.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 3
+mark
+set-option AchillesTendon "Achilles Tendon Enabled" false
+expect-log | feature off, put on the ground, the game stands it up
+expect-npc state Destabilized within=0.5
+expect-npc state Alive within=20
+set-option AchillesTendon "Achilles Tendon Enabled" true
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# 2. Kneeler turned loose while it still falls forward: its clip ends, then the same way up.
+set-option AchillesTendon "Kneel Chance" 1
+spawn-npc HumanMale distance=3.5 angle=-60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log FALL FORWARD | HumanMale
+wait 0.5
+mark
+set-option AchillesTendon "Achilles Tendon Enabled" false
+expect-log | feature off, put on the ground, the game stands it up
+expect-npc state Destabilized within=0.5
+expect-npc state Alive within=20
+set-option AchillesTendon "Achilles Tendon Enabled" true
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# 3. Hit markers: gone in the frame Show Hit Markers is turned off.
+set-option AchillesTendon "Show Hit Markers" true
+set-option AchillesTendon "Hit Marker Duration" 30
+spawn-npc HumanMale distance=1.5 angle=0 facing=180 brain=HumanDummy
+mark
+hit-npc LeftFoot type=Blunt by=hand
+expect-log HIT MARKERS | 1 added
+mark
+set-option AchillesTendon "Show Hit Markers" false
+expect-log HIT MARKERS | 1 removed | Show Hit Markers off
+wait 1
+expect-no-log still shown with Show Hit Markers off
+
+set-option AchillesTendon "Hit Marker Duration" 5
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+expect-no-log Exception
+quit

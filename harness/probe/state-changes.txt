@@ -1,0 +1,127 @@
+# Probe: every visible switch of Achilles, logged per frame (Debug Logging: FRAME, ZONE LAG, HIT MARKERS lines)
+# and filmed, for the rule that a state change shows no wrong state for a single frame (2026-11-30).
+# Run the same file before and after a fix and compare. Not in the default run (no expectations on the looks).
+#   A  hit markers when Show Hit Markers is turned off
+#   B  heel zone spheres against the heel in the drawn frame (a fighter walking up from 12 m, NoPhysic)
+#   C  sitting crawler: cut, crawl and stop (GAIT), then the mod turned off (RELEASE), filmed
+#   D  kneeler: cut, then the mod turned off while it still falls forward (RELEASE at 0.5 s), filmed
+#   E  sitting crawler knocked over (npc-tk-throw), filmed (since v0.8.13 it goes back into the crawl without the
+#      game's get-up clip; before, the clip stood it up to full height first)
+#   F  kneeler crawling up to the player and stopping (added after the first run, 20261130-094226)
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Stand Up When Disabled" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Screaming" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# A. Hit markers: one red marker (a punch on the heel is no cut), then Show Hit Markers off.
+set-option AchillesTendon "Show Hit Markers" true
+set-option AchillesTendon "Hit Marker Duration" 30
+spawn-npc HumanMale distance=1.5 angle=-60 facing=180 brain=HumanDummy
+mark
+hit-npc LeftFoot type=Blunt by=hand
+expect-log HIT MARKERS | 1 added
+wait 0.5
+mark
+set-option AchillesTendon "Show Hit Markers" false
+expect-log HIT MARKERS | Show Hit Markers off
+wait 1.5
+set-option AchillesTendon "Hit Marker Duration" 5
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# B. Heel zones on a fighter that walks up from 12 m (ZONE LAG for 4 s after Show Heel Zones is turned on).
+spawn-npc HumanMale distance=12 angle=0 facing=0 brain=HumanMedium container=CivilianMeleeSword
+mark
+set-option AchillesTendon "Show Heel Zones" true
+wait 4.5
+set-option AchillesTendon "Show Heel Zones" false
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# C. Sitting crawler: cut, crawl up to the player and stop, then the mod off.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 8
+record-start release-sit fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.5
+mark
+set-option AchillesTendon "Achilles Tendon Enabled" false
+expect-log [AchillesTendon] RELEASE
+wait 6
+record-stop
+expect-npc state Alive within=20
+set-option AchillesTendon "Achilles Tendon Enabled" true
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# D. Kneeler: the mod off while it still falls forward.
+set-option AchillesTendon "Kneel Chance" 1
+spawn-npc HumanMale distance=3.5 angle=-60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+record-start release-kneel fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
+mark
+hit-npc LeftFoot type=Slash
+expect-log FALL FORWARD | HumanMale
+wait 0.5
+set-option AchillesTendon "Achilles Tendon Enabled" false
+expect-log [AchillesTendon] RELEASE
+wait 6
+record-stop
+expect-npc state Alive within=20
+set-option AchillesTendon "Achilles Tendon Enabled" true
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# E. Sitting crawler knocked over.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=3.5 angle=120 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 3
+record-start knockdown fps=30 width=960 height=540 views=npc distance=3.0 rise=1.2 angle=90
+wait 0.3
+npc-tk-throw speed=3
+await-log 3 KNOCKED DOWN | HumanMale
+wait 8
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# F. Kneeler crawling up to the player and stopping (GAIT crawl / GAIT kneel windows): the kneel gait writes the
+#    animator's Speed itself every frame.
+set-option AchillesTendon "Kneel Chance" 1
+spawn-npc HumanMale distance=4 angle=150 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log FALL FORWARD | HumanMale
+wait 12
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+expect-no-log Exception
+quit

@@ -31,6 +31,7 @@ namespace AchillesTendon
         {
             EventManager.onCreatureHit += OnCreatureHit;
             EventManager.onCreatureKill += OnCreatureKill;
+            EventManager.onCreatureAttacking += OnCreatureAttacking;
             ModLog.Info("Enabled, listening to EventManager.onCreatureHit");
         }
 
@@ -38,6 +39,7 @@ namespace AchillesTendon
         {
             EventManager.onCreatureHit -= OnCreatureHit;
             EventManager.onCreatureKill -= OnCreatureKill;
+            EventManager.onCreatureAttacking -= OnCreatureAttacking;
             dmcs.Clear();
             visualizer.Clear();
             cripple.ReleaseAll();
@@ -51,6 +53,7 @@ namespace AchillesTendon
         {
             EventManager.onCreatureHit -= OnCreatureHit;
             EventManager.onCreatureKill -= OnCreatureKill;
+            EventManager.onCreatureAttacking -= OnCreatureAttacking;
             dmcs.Clear();
             visualizer.Clear();
             cripple.ReleaseAll();
@@ -79,7 +82,7 @@ namespace AchillesTendon
             }
             try
             {
-                groundFight.Update(UnityEngine.Time.time, cripple.IsCrippled, cripple.IsDowned, cripple.IsCrawling, WeakeningOf);
+                groundFight.Update(UnityEngine.Time.time, cripple.IsCrippled, cripple.IsDowned, cripple.IsCrawlingUp, WeakeningOf);
             }
             catch (Exception ex)
             {
@@ -93,9 +96,23 @@ namespace AchillesTendon
             {
                 ModLog.Error("Collapse cry update failed: " + ex);
             }
+        }
+
+        // After the animator ran this frame (UpdateManager.LateUpdate, then ThunderScriptLoop): what is set here is
+        // what the frame shows.
+        public override void ScriptLateUpdate()
+        {
             try
             {
-                visualizer.Update();
+                cripple.LateUpdate();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error("Cripple late update failed: " + ex);
+            }
+            try
+            {
+                visualizer.LateUpdate();
             }
             catch (Exception ex)
             {
@@ -147,6 +164,17 @@ namespace AchillesTendon
             {
                 ModLog.Error("Heel hit check failed: " + ex);
             }
+        }
+
+        // Debug Logging only: each stage of an NPC's melee attack (BrainModuleMelee raises it), so a log shows whether a
+        // cut came in the middle of a swing (NPC ATTACK lines; the probe times a cut by them).
+        private void OnCreatureAttacking(Creature attacker, Creature targetCreature, UnityEngine.Transform targetTransform, BrainModuleAttack.AttackType type, BrainModuleAttack.AttackStage stage)
+        {
+            if (!ModOptions.DebugLogging || attacker == null || attacker.isPlayer)
+            {
+                return;
+            }
+            ModLog.Info("NPC ATTACK | " + GameAdapters.Label(attacker) + " | " + type + " " + stage + " | attacking=" + (attacker.brain != null && attacker.brain.isAttacking));
         }
 
         // OnStart: the creature is still tracked as crippled (CrippleController forgets the

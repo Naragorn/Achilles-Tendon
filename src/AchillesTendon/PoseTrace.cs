@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using System.Globalization;
+using ThunderRoad;
+using UnityEngine;
+
+namespace AchillesTendon
+{
+    /// <summary>
+    /// Debug Logging only: one FRAME line per frame for a few seconds after a visible switch of a crippled NPC
+    /// (cut, gait switch, knock-down, release). Written in ScriptLateUpdate, after the animator ran, so a line shows
+    /// the pose of the frame that is drawn: ragdoll state, physical and animated hips, the animator values the mod
+    /// drives and the left calf's rotation pin. Evidence for the rule that a state change shows no wrong pose for a
+    /// single frame (2026-11-30).
+    /// </summary>
+    internal sealed class PoseTrace
+    {
+        private sealed class Window
+        {
+            public string Event;
+            public float Start;
+            public float Until;
+        }
+
+        private readonly Dictionary<Creature, Window> windows = new Dictionary<Creature, Window>();
+        private readonly List<Creature> scratch = new List<Creature>();
+
+        public void Watch(Creature creature, string what, float seconds)
+        {
+            if (!ModOptions.DebugLogging || creature == null)
+            {
+                return;
+            }
+            var now = Time.time;
+            if (windows.TryGetValue(creature, out var running) && now <= running.Until)
+            {
+                // A switch inside a running window extends it; t stays counted from the first switch.
+                running.Event += "+" + what;
+                running.Until = Mathf.Max(running.Until, now + seconds);
+                return;
+            }
+            windows[creature] = new Window { Event = what, Start = now, Until = now + seconds };
+        }
+
+        public void LateUpdate()
+        {
+            if (windows.Count == 0)
+            {
+                return;
+            }
+            var now = Time.time;
+            scratch.Clear();
+            scratch.AddRange(windows.Keys);
+            foreach (var creature in scratch)
+            {
+                var window = windows[creature];
+                if (creature == null || now > window.Until || !ModOptions.DebugLogging)
+                {
+                    windows.Remove(creature);
+                    continue;
+                }
+                ModLog.Info(Line(creature, window, now));
+            }
+        }
+
+        public void Clear()
+        {
+            windows.Clear();
+        }
+
+        private static string Line(Creature creature, Window window, float now)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            var ragdoll = creature.ragdoll;
+            var animator = creature.animator;
+            var root = ragdoll.rootPart;
+            var ground = creature.transform.position.y;
+            var hips = root != null ? (root.transform.position.y - ground).ToString("0.000", ci) : "-";
+            var animatedHips = root != null && root.bone != null && root.bone.animation != null
+                ? (root.bone.animation.position.y - ground).ToString("0.000", ci)
+                : "-";
+            var text = "FRAME | " + GameAdapters.Label(creature) + " | " + window.Event + " t=" + (now - window.Start).ToString("0.000", ci)
+                + " f=" + Time.frameCount
+                + " | state=" + creature.state + " ragdoll=" + ragdoll.state + " up=" + ragdoll.standingUp
+                + " | hips=" + hips + " anim=" + animatedHips;
+            if (animator != null && animator.isActiveAndEnabled)
+            {
+                text += " | height=" + animator.GetFloat(Creature.hashHeight).ToString("0.00", ci)
+                    + " injured=" + animator.GetFloat(Brain.hashInjured).ToString("0.00", ci)
+                    + " speed=" + animator.GetFloat(Creature.hashSpeed).ToString("0.000", ci)
+                    + " strafe=" + animator.GetFloat(Creature.hashStrafe).ToString("0.000", ci)
+                    + " | layer0=" + animator.GetCurrentAnimatorStateInfo(0).shortNameHash
+                    + (animator.IsInTransition(0)
+                        ? " -> " + animator.GetNextAnimatorStateInfo(0).shortNameHash + " at " + animator.GetAnimatorTransitionInfo(0).normalizedTime.ToString("0.00", ci)
+                        : string.Empty);
+            }
+            else
+            {
+                text += " | animator off";
+            }
+            text += " | dyn=" + creature.isPlayingDynamicAnimation + " atk=" + (creature.brain != null && creature.brain.isAttacking)
+                + " | calf pin=" + CalfPin(ragdoll, ci);
+            return text;
+        }
+
+        private static string CalfPin(Ragdoll ragdoll, CultureInfo ci)
+        {
+            var calf = ragdoll.GetPart(RagdollPart.Type.LeftLeg, RagdollPart.Section.Lower);
+            var joint = calf != null && calf.bone != null ? calf.bone.animationJoint : null;
+            if (joint == null || !joint.gameObject.activeInHierarchy)
+            {
+                return "off";
+            }
+            return joint.slerpDrive.positionSpring.ToString("0", ci);
+        }
+    }
+}
