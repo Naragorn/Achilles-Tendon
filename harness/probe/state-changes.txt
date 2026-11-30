@@ -7,7 +7,7 @@
 #   D  kneeler: cut, then the mod turned off while it still falls forward (RELEASE at 0.5 s), filmed
 #   E  sitting crawler knocked over (npc-tk-throw), filmed (since v0.8.13 it goes back into the crawl without the
 #      game's get-up clip; before, the clip stood it up to full height first)
-#   F  kneeler crawling up to the player and stopping (added after the first run, 20261130-094226)
+#   F  kneeler cut (filmed: it must go down once) and crawling up to the player (added after run 20261130-094226)
 wait-level
 frame-rate 90
 set-option AchillesTendon "Achilles Tendon Enabled" true
@@ -111,10 +111,14 @@ expect-npc state Dead within=3
 set-option AchillesTendon "Kneel Chance" 1
 spawn-npc HumanMale distance=4 angle=150 facing=180 brain=HumanMedium container=CivilianMeleeSword
 wait 0.5
+record-start kneel-cut fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
 mark
 hit-npc LeftFoot type=Slash
 expect-log FALL FORWARD | HumanMale
-wait 12
+wait 4
+record-stop
+wait 8
 hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
 expect-npc state Dead within=3
 

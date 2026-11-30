@@ -4,7 +4,7 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Work in progress (v0.8.13).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
+> **Work in progress (v0.8.14).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
 
 ## What it does
 
@@ -83,6 +83,7 @@ Fine-tuning most players never need. The defaults are what the mod was tested wi
 | Crawl Body Height | x0.2 | x0-x0.6 | How low the crawling body stays. 0 = flat, 1 = standing. |
 | Crawl Start Speed | 0.4 | 0.1-1 | Speed at which a sitting enemy starts to crawl. |
 | Crawl Stop Speed | 0.1 | 0.05-0.5 | Speed below which a crawler sits down again. |
+| Sit Down Delay | 1.5 s | 0-5 s | How long a crawler stays in its crawl pose after it stops, before it sits down. |
 | Leg Strength | x4 | x1-x10 | How firmly the legs follow the crawl animation. |
 | Crawl Turn Speed | 25 % | 10-100 % | How fast crawlers and kneelers turn toward you. 100 % = the game's normal speed. |
 | Blood Pulse Interval | 2 s | 0.5-10 s | Time between drips. |

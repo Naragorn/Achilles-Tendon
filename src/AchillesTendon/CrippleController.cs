@@ -58,6 +58,23 @@ namespace AchillesTendon
         private readonly HashSet<Creature> knockedDown = new HashSet<Creature>();
         private readonly Dictionary<Creature, float> returning = new Dictionary<Creature, float>();
 
+        // Sit Down Delay: when each sitting crawler stopped, the animator's direction of its last crawl, and the pose each
+        // crawler shows (GAIT lines).
+        private readonly Dictionary<Creature, float> stoppedAt = new Dictionary<Creature, float>();
+        private readonly Dictionary<Creature, UnityEngine.Vector2> lastCrawlDirection = new Dictionary<Creature, UnityEngine.Vector2>();
+        private readonly Dictionary<Creature, string> gaitShown = new Dictionary<Creature, string>();
+
+        // Kneelers whose fall-forward clip still holds the body standing (FallForwardRules).
+        private sealed class Fall
+        {
+            public UnityEngine.AnimationClip Clip;
+            public float Start;
+            public FallPhase Phase;
+        }
+
+        private readonly Dictionary<Creature, Fall> falls = new Dictionary<Creature, Fall>();
+        private const string FullBodyLayer = "FullBody";
+
         // Diagnosis of the fast turn after a hit from behind (Debug Logging, TURN lines): when the watch
         // started and the yaw seen in the last frame.
         private readonly Dictionary<Creature, float> turnWatch = new Dictionary<Creature, float>();
@@ -99,16 +116,17 @@ namespace AchillesTendon
                 {
                     plainLying.Add(creature);
                 }
+                // The fall clip first: from the first crawl frame on, the body stays standing under it (FallHoldsStanding).
+                if (onKnees)
+                {
+                    FallForward(creature);
+                }
                 Crawl(creature, 1f);
                 ModLog.Verbose("COLLAPSE | " + GameAdapters.Label(creature) + " | tendon cut, down to the injured/crawl pose" + rolled
                     + " | " + (onKnees ? "kneel" : "sit") + " (roll " + kneelRoll.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     + ", kneel chance " + OptionSpecs.KneelChance.Label(ModOptions.KneelChance) + ")"
                     + (onKnees ? "" : " | " + (clutch ? "clutching chest" : "lying back") + " (roll " + clutchRoll.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                         + ", clutch chest chance " + OptionSpecs.ClutchChestChance.Label(ModOptions.ClutchChestChance) + ")"));
-                if (onKnees)
-                {
-                    FallForward(creature);
-                }
             }
             else
             {
@@ -332,6 +350,10 @@ namespace AchillesTendon
             lastPoseLog.Remove(creature);
             knockedDown.Remove(creature);
             returning.Remove(creature);
+            stoppedAt.Remove(creature);
+            lastCrawlDirection.Remove(creature);
+            gaitShown.Remove(creature);
+            falls.Remove(creature);
         }
 
         private static CrippledCreatureState StateOf(Creature creature)
@@ -399,7 +421,7 @@ namespace AchillesTendon
                     break;
             }
             var down = step == CrawlerStep.StayDown || step == CrawlerStep.StartReturn || step == CrawlerStep.Return;
-            creature.SetAnimatorHeightRatio(ModOptions.CrawlBodyHeight);
+            creature.SetAnimatorHeightRatio(!down && FallHoldsStanding(creature) ? 1f : ModOptions.CrawlBodyHeight);
             creature.animator.SetFloat(Brain.hashInjured, CrippleRules.InjuredBlend(kneel.Contains(creature), !plainLying.Contains(creature)));
             creature.locomotion.SetAllSpeedModifiers(this, down ? 0f : ModOptions.CrawlSpeed * speedFactor);
             creature.ragdoll.forcePhysic.Add(this);
@@ -441,21 +463,55 @@ namespace AchillesTendon
             var raw = RawGait(creature);
             var was = gaitMoving.Contains(creature);
             var moving = !still && CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
-            if (moving != was)
-            {
-                ModLog.Verbose("GAIT | " + GameAdapters.Label(creature) + " | " + (moving ? "crawling" : "sitting")
-                    + " | raw speed=" + raw.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                    + " strafe=" + raw.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-                trace.Watch(creature, moving ? "GAIT crawl" : "GAIT sit", 2f);
-            }
+            var animator = creature.animator;
             if (moving)
             {
                 gaitMoving.Add(creature);
+                stoppedAt.Remove(creature);
+                // The game's own (damped) values this frame: the direction a pause holds.
+                lastCrawlDirection[creature] = new UnityEngine.Vector2(animator.GetFloat(Creature.hashSpeed), animator.GetFloat(Creature.hashStrafe));
+                ShowGait(creature, "crawling", raw);
                 return;
             }
             gaitMoving.Remove(creature);
-            creature.animator.SetFloat(Creature.hashSpeed, 0f);
-            creature.animator.SetFloat(Creature.hashStrafe, 0f);
+            if (was)
+            {
+                stoppedAt[creature] = UnityEngine.Time.time;
+            }
+            // Sit Down Delay: the AI crawls in bursts, and a crawler that sat down in every pause went knees -> seat ->
+            // knees within half a second (Nadi 2026-11-30). A pause holds the crawl pose; only a longer stop sits down.
+            var since = stoppedAt.TryGetValue(creature, out var at) ? UnityEngine.Time.time - at : float.PositiveInfinity;
+            if (!still && lastCrawlDirection.TryGetValue(creature, out var direction)
+                && CrawlGaitRules.HoldsCrawlPose(false, since, ModOptions.SitDownDelay))
+            {
+                var hold = CrawlGaitRules.HoldGait(direction.x, direction.y);
+                animator.SetFloat(Creature.hashSpeed, hold.Speed);
+                animator.SetFloat(Creature.hashStrafe, hold.Strafe);
+                ShowGait(creature, "pausing in its crawl pose", raw);
+                return;
+            }
+            animator.SetFloat(Creature.hashSpeed, 0f);
+            animator.SetFloat(Creature.hashStrafe, 0f);
+            ShowGait(creature, "sitting", raw);
+        }
+
+        // GAIT lines (Debug Logging) and a FRAME window on every change of the pose a crawler shows.
+        private void ShowGait(Creature creature, string shown, UnityEngine.Vector2 raw)
+        {
+            if (gaitShown.TryGetValue(creature, out var before) && before == shown)
+            {
+                return;
+            }
+            gaitShown[creature] = shown;
+            if (before == null && shown == "sitting")
+            {
+                // The crawl pose starts sitting (the cut, a return): no switch to show.
+                return;
+            }
+            ModLog.Verbose("GAIT | " + GameAdapters.Label(creature) + " | " + shown
+                + " | raw speed=" + raw.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                + " strafe=" + raw.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+            trace.Watch(creature, "GAIT " + shown.Split(' ')[0], 2f);
         }
 
         // Kneel pose: always the forward moving blend tree, never the idle states or
@@ -468,10 +524,7 @@ namespace AchillesTendon
             var moving = !still && CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
             if (moving != was)
             {
-                ModLog.Verbose("GAIT | " + GameAdapters.Label(creature) + " | " + (moving ? "crawling" : "kneeling")
-                    + " | raw speed=" + raw.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                    + " strafe=" + raw.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-                trace.Watch(creature, moving ? "GAIT crawl" : "GAIT kneel", 2f);
+                ShowGait(creature, moving ? "crawling" : "kneeling", raw);
             }
             if (moving)
             {
@@ -611,7 +664,7 @@ namespace AchillesTendon
         // Falls forward with one of the game's own face-down stab deaths, played as a
         // one-shot on the FullBody layer (Creature.PlayAnimation); when it ends the animator
         // goes back to the base layer, where KneelGait keeps it kneeling.
-        private static void FallForward(Creature creature)
+        private void FallForward(Creature creature)
         {
             var data = Catalog.GetData<AnimationData>(FallForwardAnimationId, logWarning: false);
             AnimationData.Clip clip = null;
@@ -638,7 +691,50 @@ namespace AchillesTendon
                 return;
             }
             creature.PlayAnimation(clip.animationClip, loop: false);
+            falls[creature] = new Fall { Clip = clip.animationClip, Start = UnityEngine.Time.time, Phase = FallPhase.Starting };
             ModLog.Verbose("FALL FORWARD | " + GameAdapters.Label(creature) + " | clip=" + clip.animationClip.name);
+        }
+
+        // The kneeler's fall forward plays on the animator's FullBody layer (the layer BrainModuleDeath watches for its own
+        // full-body clips). Until it starts to fade out, the base layer keeps the standing height, as the game does under
+        // its death clips: the crawl pose underneath had dropped the body at once and the clip, fading in from standing,
+        // pulled it back up (it went down twice, Nadi 2026-11-30). Then the kneel pose is underneath before the clip lets go.
+        private bool FallHoldsStanding(Creature creature)
+        {
+            if (!falls.TryGetValue(creature, out var fall))
+            {
+                return false;
+            }
+            var animator = creature.animator;
+            var layer = animator.GetLayerIndex(FullBodyLayer);
+            var isCurrent = layer >= 0 && HasClip(animator.GetCurrentAnimatorClipInfo(layer), fall.Clip);
+            var isNext = layer >= 0 && HasClip(animator.GetNextAnimatorClipInfo(layer), fall.Clip);
+            var inTransition = layer >= 0 && animator.IsInTransition(layer);
+            var phase = FallForwardRules.Next(fall.Phase, isCurrent, isNext, inTransition, UnityEngine.Time.time - fall.Start, fall.Clip.length);
+            if (phase != fall.Phase)
+            {
+                fall.Phase = phase;
+                ModLog.Verbose("FALL FORWARD | " + GameAdapters.Label(creature) + " | " + phase
+                    + (phase == FallPhase.Done ? ", kneel pose underneath" : string.Empty));
+            }
+            if (FallForwardRules.HoldsStandingHeight(phase))
+            {
+                return true;
+            }
+            falls.Remove(creature);
+            return false;
+        }
+
+        private static bool HasClip(UnityEngine.AnimatorClipInfo[] infos, UnityEngine.AnimationClip clip)
+        {
+            foreach (var info in infos)
+            {
+                if (info.clip == clip)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private const RagdollPart.Type LegParts =

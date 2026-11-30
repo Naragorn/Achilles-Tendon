@@ -129,6 +129,10 @@ namespace AchillesTendon.Logic
         public static readonly FloatOptionSpec CrawlStopSpeed =
             new FloatOptionSpec("Crawl Stop Speed", 0.05f, 0.5f, 0.05f, 0.1f, OptionUnit.Plain);
 
+        // 95 % of the AI's pauses between crawl bursts lasted up to 1.5 s (110 pauses in the runs of 2026-11-30).
+        public static readonly FloatOptionSpec SitDownDelay =
+            new FloatOptionSpec("Sit Down Delay", 0f, 5f, 0.5f, 1.5f, OptionUnit.Seconds);
+
         public static readonly FloatOptionSpec LegStrength =
             new FloatOptionSpec("Leg Strength", 1f, 10f, 0.5f, 4f, OptionUnit.Multiplier);
 
@@ -188,6 +192,7 @@ namespace AchillesTendon.Logic
             CrawlBodyHeight,
             CrawlStartSpeed,
             CrawlStopSpeed,
+            SitDownDelay,
             LegStrength,
             CrawlTurnSpeed,
             BleedOutDuration,

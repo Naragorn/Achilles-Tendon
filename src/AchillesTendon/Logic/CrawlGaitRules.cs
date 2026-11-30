@@ -40,6 +40,27 @@ namespace AchillesTendon.Logic
             return new CrawlGait { Speed = Math.Max(KneelHoldSpeed, magnitude), Strafe = 0f };
         }
 
+        /// <summary>
+        /// Sit Down Delay (Nadi 2026-11-30): a sitting crawler that stops holds its crawl pose this long before it sits down,
+        /// so the AI's short pauses between crawl bursts (median 0.33 s) no longer drop it onto its seat and back.
+        /// </summary>
+        public static bool HoldsCrawlPose(bool moving, float sinceStopped, float sitDownDelay)
+        {
+            return !moving && sinceStopped < sitDownDelay;
+        }
+
+        /// <summary>The held crawl pose: the direction of the last crawl at the animator's slowest crawl (KneelHoldSpeed).</summary>
+        public static CrawlGait HoldGait(float lastSpeed, float lastStrafe)
+        {
+            var magnitude = Math.Max(Math.Abs(lastSpeed), Math.Abs(lastStrafe));
+            if (magnitude < 1e-6f)
+            {
+                return new CrawlGait { Speed = KneelHoldSpeed, Strafe = 0f };
+            }
+            var scale = KneelHoldSpeed / magnitude;
+            return new CrawlGait { Speed = lastSpeed * scale, Strafe = lastStrafe * scale };
+        }
+
         public static bool IsMoving(bool wasMoving, float speed, float strafe, float start, float stop)
         {
             var magnitude = Math.Max(Math.Abs(speed), Math.Abs(strafe));

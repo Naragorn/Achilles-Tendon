@@ -98,8 +98,38 @@ namespace AchillesTendon
                 text += " | animator off";
             }
             text += " | dyn=" + creature.isPlayingDynamicAnimation + " atk=" + (creature.brain != null && creature.brain.isAttacking)
-                + " | calf pin=" + CalfPin(ragdoll, ci);
+                + " | calf pin=" + CalfPin(ragdoll, ci)
+                + " | " + RightHand(creature, ci);
             return text;
+        }
+
+        // The weapon hand: physical and animated position (local to the creature root, so a turn of the whole body does
+        // not count as hand movement), the gap between them, and who may steer it (hand IK weight and target, the
+        // defense module, the animator's Block value).
+        private static string RightHand(Creature creature, CultureInfo ci)
+        {
+            var hand = creature.ragdoll.GetPart(RagdollPart.Type.RightHand);
+            if (hand == null)
+            {
+                return "rhand none";
+            }
+            var root = creature.transform;
+            var physical = root.InverseTransformPoint(hand.transform.position);
+            var animated = hand.bone != null && hand.bone.animation != null ? root.InverseTransformPoint(hand.bone.animation.position) : physical;
+            var ik = creature.ragdoll.ik;
+            var ikWeight = ik != null ? ik.GetHandPositionWeight(Side.Right) : 0f;
+            var ikTarget = ik != null && ik.handRightTarget != null ? ik.handRightTarget.name : "-";
+            var brain = creature.brain;
+            return "rhand=" + Vec(physical, ci) + " anim=" + Vec(animated, ci)
+                + " gap=" + Vector3.Distance(physical, animated).ToString("0.000", ci)
+                + " ik=" + ikWeight.ToString("0.00", ci) + ":" + ikTarget
+                + " def=" + (brain != null && brain.isDefending)
+                + " block=" + (creature.animator != null && creature.animator.isActiveAndEnabled ? creature.animator.GetFloat(Brain.hashBlock).ToString("0.00", ci) : "-");
+        }
+
+        private static string Vec(Vector3 v, CultureInfo ci)
+        {
+            return v.x.ToString("0.000", ci) + "," + v.y.ToString("0.000", ci) + "," + v.z.ToString("0.000", ci);
         }
 
         private static string CalfPin(Ragdoll ragdoll, CultureInfo ci)

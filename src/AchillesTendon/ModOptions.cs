@@ -169,85 +169,91 @@ namespace AchillesTendon
         [ModOptionSlider]
         public static float CrawlStopSpeed = OptionSpecs.CrawlStopSpeed.Default;
 
-        [ModOption("Leg Strength", "How hard the legs of a crawling NPC follow its animation. x1 = the game's own value. Higher: it sits down faster after crawling instead of hanging on its shins.", nameof(LegStrengthValues))]
+        [ModOption("Sit Down Delay", "How long a crawling NPC holds its crawl pose after it stops, before it sits down. 0 = at once.", nameof(SitDownDelayValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
         [ModOptionOrder(7)]
+        [ModOptionSlider]
+        public static float SitDownDelay = OptionSpecs.SitDownDelay.Default;
+
+        [ModOption("Leg Strength", "How hard the legs of a crawling NPC follow its animation. x1 = the game's own value. Higher: it sits down faster after crawling instead of hanging on its shins.", nameof(LegStrengthValues))]
+        [ModOptionCategory(AdvancedCategory, 5)]
+        [ModOptionOrder(8)]
         [ModOptionSlider]
         public static float LegStrength = OptionSpecs.LegStrength.Default;
 
         [ModOption("Crawl Turn Speed", "How fast a crawling or kneeling NPC turns towards you, in percent of the game's own turn speed. 100 % = the game's speed: a half turn in about 0.2 s, as fast as a standing NPC.", nameof(CrawlTurnSpeedValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(8)]
+        [ModOptionOrder(9)]
         [ModOptionSlider]
         public static float CrawlTurnSpeed = OptionSpecs.CrawlTurnSpeed.Default;
 
         [ModOption("Blood Pulse Interval", "Seconds between blood drips (and bleed log lines with Debug Logging).", nameof(BloodPulseIntervalValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(9)]
+        [ModOptionOrder(10)]
         [ModOptionSlider]
         public static float BloodPulseInterval = OptionSpecs.BleedPulseInterval.Default;
 
         [ModOption("Weakest Crawl Speed", "Crawl speed reached at the moment of death, in percent of Crawl Speed. 100 % = no slowdown.", nameof(WeakestCrawlSpeedValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(10)]
+        [ModOptionOrder(11)]
         [ModOptionSlider]
         public static float WeakestCrawlSpeed = OptionSpecs.WeakestCrawlSpeed.Default;
 
         [ModOption("Scream Slowdown", "How much longer the pause between screams is at the moment of death. x1 = no slowdown.", nameof(ScreamSlowdownValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(11)]
+        [ModOptionOrder(12)]
         [ModOptionSlider]
         public static float ScreamSlowdown = OptionSpecs.ScreamSlowdown.Default;
 
         [ModOption("Gasping From", "From this point of the bleed-out on, screams turn into heavy breathing. 100 % = never.", nameof(GaspingFromValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(12)]
+        [ModOptionOrder(13)]
         [ModOptionSlider]
         public static float GaspingFrom = OptionSpecs.GaspingFrom.Default;
 
         [ModOption("Ground Fighting Enabled", "NPCs with a cut tendon fight on from the ground: screams, and crawling NPCs swing at you. Off: they only crawl or lie there.")]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(13)]
+        [ModOptionOrder(14)]
         public static bool GroundFightingEnabled = true;
 
         [ModOption("Ground Attacks", "A crawling NPC swings its weapon at you with its upper body when you are in reach (its own attack animations; needs a weapon). NPCs lying flat do not swing. A crawling NPC never uses its own melee AI, so with this off it does not attack.")]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(14)]
+        [ModOptionOrder(15)]
         public static bool GroundAttacks = true;
 
         [ModOption("Ground Attack Range", "How close you must be for a lying NPC to swing at you.", nameof(GroundAttackRangeValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(15)]
+        [ModOptionOrder(16)]
         [ModOptionSlider]
         public static float GroundAttackRange = OptionSpecs.GroundAttackRange.Default;
 
         [ModOption("Ground Attack Interval", "Seconds between two swings from the ground.", nameof(GroundAttackIntervalValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(16)]
+        [ModOptionOrder(17)]
         [ModOptionSlider]
         public static float GroundAttackInterval = OptionSpecs.GroundAttackInterval.Default;
 
         [ModOption("Scream Interval", "Seconds between two screams.", nameof(ScreamIntervalValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(17)]
+        [ModOptionOrder(18)]
         [ModOptionSlider]
         public static float ScreamInterval = OptionSpecs.ScreamInterval.Default;
 
         [ModOption("Heel Cut Adrenaline", "Adrenaline points for each heel cut that cripples an NPC (DMCS: a hit gives 5, a full meter is 100 by default).", nameof(HeelCutAdrenalineValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(18)]
+        [ModOptionOrder(19)]
         [ModOptionSlider]
         public static float HeelCutAdrenaline = OptionSpecs.HeelCutAdrenaline.Default;
 
         [ModOption("Crippled Kill Adrenaline", "Adrenaline points when you kill an NPC that was already crawling or lying with a cut tendon (any of your hits; bleeding out gives nothing).", nameof(CrippledKillAdrenalineValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(19)]
+        [ModOptionOrder(20)]
         [ModOptionSlider]
         public static float CrippledKillAdrenaline = OptionSpecs.CrippledKillAdrenaline.Default;
 
         [ModOption("Hit Marker Duration", "How long a hit marker stays visible.", nameof(HitMarkerDurationValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
-        [ModOptionOrder(20)]
+        [ModOptionOrder(21)]
         [ModOptionSlider]
         public static float HitMarkerDuration = OptionSpecs.HitMarkerDuration.Default;
 
@@ -286,6 +292,8 @@ namespace AchillesTendon
         public static ModOptionParameter[] CrawlStartSpeedValues() => ToParameters(OptionSpecs.CrawlStartSpeed);
 
         public static ModOptionParameter[] CrawlStopSpeedValues() => ToParameters(OptionSpecs.CrawlStopSpeed);
+
+        public static ModOptionParameter[] SitDownDelayValues() => ToParameters(OptionSpecs.SitDownDelay);
 
         public static ModOptionParameter[] LegStrengthValues() => ToParameters(OptionSpecs.LegStrength);
 
