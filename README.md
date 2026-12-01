@@ -4,7 +4,7 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Work in progress (v0.8.16).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
+> **Work in progress (v0.8.17).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
 
 ## What it does
 
@@ -36,7 +36,7 @@ After an update, press the reset button on the mod's page. The game saves each o
 | Achilles Tendon Enabled | on | | Turns the mod on or off. |
 | Heel Zone Size | 10 cm | 2-20 cm | Radius of the hit zone at the heel. |
 | Max Hit Angle | 110° | 30-180° | How far from straight behind you can cut. 0 = only from behind, 90 = side, 180 = anywhere. |
-| Instant Death Chance | 50 % | 0-100 % | Share of cuts that kill on the spot. |
+| Instant Death Chance | 25 % | 0-100 % | Share of cuts that kill on the spot. |
 | Lie Flat Chance | 5 % | 0-100 % | Share of crippled enemies that lie flat instead of crawling. |
 | Kneel Chance | 30 % | 0-100 % | Share of crawlers that kneel and fight on instead. |
 | Crawl Speed | x0.3 | x0.05-x1 | Crawling speed compared to walking. |

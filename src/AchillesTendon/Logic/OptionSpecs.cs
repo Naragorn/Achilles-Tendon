@@ -103,7 +103,7 @@ namespace AchillesTendon.Logic
 
         // Share of heel cuts that kill at once (Nadi, 2026-11-20: default 50 %); rolled before the pose.
         public static readonly FloatOptionSpec InstantDeathChance =
-            new FloatOptionSpec("Instant Death Chance", 0f, 1f, 0.05f, 0.5f, OptionUnit.Percent);
+            new FloatOptionSpec("Instant Death Chance", 0f, 1f, 0.05f, 0.25f, OptionUnit.Percent); // Nadi 2026-12-01: 25 % (was 50 %)
 
         public static readonly FloatOptionSpec LieFlatChance =
             new FloatOptionSpec("Lie Flat Chance", 0f, 1f, 0.05f, 0.05f, OptionUnit.Percent);

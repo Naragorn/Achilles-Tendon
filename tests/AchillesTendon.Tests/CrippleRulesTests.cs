@@ -187,9 +187,10 @@ namespace AchillesTendon.Tests
         }
 
         [Fact]
-        public void Half_of_the_cuts_kill_by_default()
+        public void A_quarter_of_the_cuts_kill_by_default()
         {
-            Assert.Equal(0.5f, OptionSpecs.InstantDeathChance.Default);
+            // Nadi 2026-12-01, after the headset run: 25 % (was 50 %).
+            Assert.Equal(0.25f, OptionSpecs.InstantDeathChance.Default, 3);
             Assert.Equal("50 %", OptionSpecs.InstantDeathChance.Label(0.5f));
             Assert.Equal("0 %", OptionSpecs.InstantDeathChance.Label(OptionSpecs.InstantDeathChance.Min));
             Assert.Equal("100 %", OptionSpecs.InstantDeathChance.Label(OptionSpecs.InstantDeathChance.Max));
