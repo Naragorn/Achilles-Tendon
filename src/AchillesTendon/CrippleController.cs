@@ -25,6 +25,9 @@ namespace AchillesTendon
         // Crawling NPCs whose own melee AI we switched off, with the value to restore.
         private readonly Dictionary<Creature, bool> meleeBefore = new Dictionary<Creature, bool>();
 
+        // Crawling NPCs whose defense's blocking IK we switched off (CrawlHeightGuard), with the values to restore.
+        private readonly Dictionary<Creature, KeyValuePair<bool, bool>> defenseIKBefore = new Dictionary<Creature, KeyValuePair<bool, bool>>();
+
         // Crawl Turn Speed: crawling NPCs whose locomotion.turnSpeed we lowered, with the game's value.
         private readonly Dictionary<Creature, float> turnSpeedBefore = new Dictionary<Creature, float>();
 
@@ -345,6 +348,8 @@ namespace AchillesTendon
             plainLying.Remove(creature);
             crawling.Remove(creature);
             meleeBefore.Remove(creature);
+            // Put back, not only forgotten: creatures are pooled, the next spawn must block as the game wants.
+            RestoreDefense(creature);
             turnSpeedBefore.Remove(creature);
             gaitMoving.Remove(creature);
             lastPoseLog.Remove(creature);
@@ -395,6 +400,7 @@ namespace AchillesTendon
         private void Crawl(Creature creature, float speedFactor)
         {
             LogPose(creature);
+            GuardDefense(creature);
             // Knocked over (a hard hit, a kick, a push): down until it lies still, then back into the crawl pose without the
             // game's get-up clip (CrippleRules.CrawlerStepFor). Meanwhile it does not move, its legs keep the game's pins
             // and it does not swing (IsCrawlingUp).
@@ -609,6 +615,13 @@ namespace AchillesTendon
                 ModLog.Verbose("GET-UP CANCELLED | " + GameAdapters.Label(creature) + " | crawler, back down");
             }
             Hold(creature);
+            if (falls.TryGetValue(creature, out var fall) && CrawlHeightGuard.KnockdownDropsFall(fall.Phase))
+            {
+                // Down already: back in the crawl the pending clip would hold it standing again (headset run 2026-12-01).
+                falls.Remove(creature);
+                creature.StopAnimation();
+                ModLog.Verbose("FALL FORWARD | " + GameAdapters.Label(creature) + " | dropped: knocked down before it ended");
+            }
             if (knockedDown.Add(creature))
             {
                 ModLog.Verbose("KNOCKED DOWN | " + GameAdapters.Label(creature) + " | crawler on the ground, stays down until it lies still");
@@ -1032,6 +1045,57 @@ namespace AchillesTendon
             return text;
         }
 
+        // The game's defense must not raise a crawler (CrawlHeightGuard): its blocking IK off, its flag down. The flag is
+        // set back to true by the AI tree in the brain's update and taken down here, in ScriptUpdate after it, so neither
+        // the defense's FixedUpdate nor a brain stop by another mod (Throat Balls' knock-out calls StopDefense) finds it up.
+        // On the first crawl frame a running defense is stopped the game's way (hands and turn let go); the Height 1 it
+        // writes is overwritten by the crawl pose in the same call, before the animator runs.
+        private void GuardDefense(Creature creature)
+        {
+            var defense = Defense(creature);
+            if (defense == null || creature.brain == null)
+            {
+                return;
+            }
+            if (!defenseIKBefore.ContainsKey(creature))
+            {
+                defenseIKBefore[creature] = new KeyValuePair<bool, bool>(defense.oneHandUsesIK, defense.shieldUsesIK);
+                if (creature.brain.isDefending)
+                {
+                    defense.StopDefense();
+                    ModLog.Verbose("DEFENSE | " + GameAdapters.Label(creature) + " | stopped for the crawl: blocking would stand it up");
+                }
+            }
+            defense.oneHandUsesIK = CrawlHeightGuard.BlockingIK(crawling: true);
+            defense.shieldUsesIK = CrawlHeightGuard.BlockingIK(crawling: true);
+            if (CrawlHeightGuard.ClearsDefense(crawling: true, creature.brain.isDefending))
+            {
+                creature.brain.isDefending = false;
+            }
+        }
+
+        private void RestoreDefense(Creature creature)
+        {
+            if (!defenseIKBefore.TryGetValue(creature, out var before))
+            {
+                return;
+            }
+            defenseIKBefore.Remove(creature);
+            var defense = Defense(creature);
+            if (defense != null)
+            {
+                defense.oneHandUsesIK = before.Key;
+                defense.shieldUsesIK = before.Value;
+            }
+        }
+
+        private static BrainModuleDefense Defense(Creature creature)
+        {
+            return creature.brain != null && creature.brain.instance != null
+                ? creature.brain.instance.GetModule<BrainModuleDefense>(autoAddModuleIfMissing: false)
+                : null;
+        }
+
         private static BrainModuleMelee Melee(Creature creature)
         {
             return creature.brain != null && creature.brain.instance != null
@@ -1065,6 +1129,7 @@ namespace AchillesTendon
                 }
                 meleeBefore.Remove(creature);
             }
+            RestoreDefense(creature);
         }
 
         // The controller instance is the modifier key, so only its own hold is removed.
