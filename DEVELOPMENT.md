@@ -271,3 +271,8 @@ Films (960x540, 30 fps, camera beside the NPC): `release-sit`, `release-kneel`, 
 
 **Tests (v0.8.14):** unit tests 329/329 (`FallForwardRulesTests`, `CrawlHoldTests` red first: the rules did not exist); probes PASS (run 20261130-133716; a short build of another session overlapped, 9 frames of 20-22 ms instead of 11). Not run yet: the full default suite (the PC went to Windows for Nadi's test); smoke now expects 38 options.
 
+## Cut Sound (2026-12-01, v0.8.15)
+
+Nadi: when a standing enemy's throat is cut and he dies at once the game plays a "kling/katsching"; a cut tendon should get the same. Found by logging every sound that started in the 0.8 s after a kill (DMCS's Debug Logging sound log, Player.log 2026-12-01 13:49, three throat cuts): the only extra sound each time was the game's kill stinger, `BAS_music_stinger_Onkill_sword_rnd_03` and `_rnd_07` (`Bas.Audio.Stinger.OnKillMele`, effect `ArenaOnKillStingerMele`, mixer Stinger, volume 0.85) and once `BAS_music_stinger_OnFurtifKill_rnd_03` (the unseen kill, volume 0.21). The game plays it from its music modules on a one-hit melee kill (`MusicStingerKillModule`).
+
+Achilles spawns and plays that effect (`CutSound`, rule `Logic/CutSoundRules`) when a cut cripples, option **Cut Sound** (on). A cut that kills at once (Instant Death Chance) plays nothing of ours: a kill is the game's to sound. Not verified: whether the game's stinger then plays for a `Creature.Kill(hit)` from Achilles. Unit tests red first (did not compile), 335/335 green; no harness run, not heard in the headset.

@@ -10,7 +10,7 @@ expect-log [ModManager][ThunderScript][AchillesTendon] Loaded ThunderScript: Ach
 expect-log [AchillesTendon] Enabled, listening to EventManager.onCreatureHit
 
 # Every option with its category (v0.8.11: 16 in the feature groups, 21 fine-tuning options in Advanced;
-# Allowed Damage Types, Blood Effects and Steady Crawl Pose removed, Nadi 2026-11-26; v0.8.13: Sit Down Delay, 22 in Advanced)
+# Allowed Damage Types, Blood Effects and Steady Crawl Pose removed, Nadi 2026-11-26; v0.8.13: Sit Down Delay, 22 in Advanced; v0.8.15: Cut Sound, 17 in the feature groups)
 # Achilles Tendon
 option-exists AchillesTendon "Achilles Tendon Enabled" category="Achilles Tendon" type=Boolean save=true
 option-exists AchillesTendon "Heel Zone Size" category="Achilles Tendon" type=Single save=true
@@ -19,6 +19,7 @@ option-exists AchillesTendon "Instant Death Chance" category="Achilles Tendon" t
 option-exists AchillesTendon "Lie Flat Chance" category="Achilles Tendon" type=Single save=true
 option-exists AchillesTendon "Kneel Chance" category="Achilles Tendon" type=Single save=true
 option-exists AchillesTendon "Crawl Speed" category="Achilles Tendon" type=Single save=true
+option-exists AchillesTendon "Cut Sound" category="Achilles Tendon" type=Boolean save=true
 # Bleed-Out
 option-exists AchillesTendon "Bleed-Out Enabled" category="Bleed-Out" type=Boolean save=true
 option-exists AchillesTendon "Bleed-Out Duration" category="Bleed-Out" type=Single save=true

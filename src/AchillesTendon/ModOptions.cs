@@ -69,6 +69,11 @@ namespace AchillesTendon
         [ModOptionSlider]
         public static float CrawlSpeed = OptionSpecs.CrawlSpeed.Default;
 
+        [ModOption("Cut Sound", "A cut tendon rings with the game's own kill sound, the one you hear when you cut a throat.")]
+        [ModOptionCategory(TendonCategory, 0)]
+        [ModOptionOrder(7)]
+        public static bool CutSound = CutSoundRules.DefaultOn;
+
         // ---- Bleed-Out ---------------------------------------------------
 
         [ModOption("Bleed-Out Enabled", "NPCs with a cut tendon bleed out and die after Bleed-Out Duration. Off: the bleeding pauses (it goes on when turned back on).")]

@@ -273,6 +273,10 @@ namespace AchillesTendon
                 groundFight.Start(creature, UnityEngine.Time.time);
                 cripple.Cripple(creature);
                 cry.Play(creature, UnityEngine.Time.time);
+                if (CutSoundRules.Plays(ModOptions.CutSound, crippled: true, killedAtOnce: false))
+                {
+                    AchillesTendon.CutSound.Play(creature);
+                }
                 // Tracked even with Bleed-Out off: it is paused then and starts when turned on.
                 bleed.Start(creature, part, hit.contactPoint);
                 dmcs.OnCrippled(creature, hit);
