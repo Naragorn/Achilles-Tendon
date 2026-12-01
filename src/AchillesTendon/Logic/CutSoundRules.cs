@@ -13,12 +13,13 @@ namespace AchillesTendon.Logic
         public const bool DefaultOn = true;
 
         /// <summary>
-        /// A cut that cripples rings while Cut Sound is on. A cut that kills at once does not: a kill is the game's to
-        /// sound (its kill stinger), ours as well would be two.
+        /// Every tendon cut rings while Cut Sound is on, the one that cripples and the one that kills at once (Instant
+        /// Death Chance). Nadi 2026-12-01: "sound auch bei achilles heels kills! da kam bisher nix": the game plays no kill
+        /// sound for the kill Achilles makes at the cut (Creature.Kill at the hit's start), so ours is the only one.
         /// </summary>
-        public static bool Plays(bool on, bool crippled, bool killedAtOnce)
+        public static bool Plays(bool on, bool cut, bool killedAtOnce)
         {
-            return on && crippled && !killedAtOnce;
+            return on && cut;
         }
     }
 }

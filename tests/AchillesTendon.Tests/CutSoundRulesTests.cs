@@ -20,16 +20,18 @@ namespace AchillesTendon.Tests
         [InlineData(true, true, false)] // crippled: the sound
         [InlineData(false, true, false)] // Cut Sound off
         [InlineData(true, false, false)] // no cut
-        public void A_crippling_cut_rings_while_the_option_is_on(bool on, bool crippled, bool killedAtOnce)
+        public void A_crippling_cut_rings_while_the_option_is_on(bool on, bool cut, bool killedAtOnce)
         {
-            Assert.Equal(on && crippled, CutSoundRules.Plays(on, crippled, killedAtOnce));
+            Assert.Equal(on && cut, CutSoundRules.Plays(on, cut, killedAtOnce));
         }
 
         [Fact]
-        public void A_cut_that_kills_at_once_leaves_the_sound_to_the_game()
+        public void A_cut_that_kills_at_once_rings_too()
         {
-            // The game plays its own kill sound for a kill; ours as well would be two.
-            Assert.False(CutSoundRules.Plays(true, true, killedAtOnce: true));
+            // Nadi 2026-12-01: "sound auch bei achilles heels kills! da kam bisher nix": the game plays no kill sound for
+            // the kill Achilles makes at the cut (Creature.Kill at the hit's start), so nothing would come.
+            Assert.True(CutSoundRules.Plays(true, true, killedAtOnce: true));
+            Assert.False(CutSoundRules.Plays(false, true, killedAtOnce: true));
         }
 
         [Fact]
