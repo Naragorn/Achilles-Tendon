@@ -475,6 +475,17 @@ namespace AchillesTendon
             var was = gaitMoving.Contains(creature);
             var moving = !still && CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
             var animator = creature.animator;
+            if (moving && !CrawlGaitRules.ShowsCrawl(ModOptions.CrawlAnimation, moving))
+            {
+                // Crawl Animation off: it moves on in its sitting pose, the crawl clip never shows.
+                gaitMoving.Add(creature);
+                stoppedAt.Remove(creature);
+                lastCrawlDirection.Remove(creature);
+                animator.SetFloat(Creature.hashSpeed, 0f);
+                animator.SetFloat(Creature.hashStrafe, 0f);
+                ShowGait(creature, "sitting", raw);
+                return;
+            }
             if (moving)
             {
                 gaitMoving.Add(creature);
@@ -533,10 +544,8 @@ namespace AchillesTendon
             var raw = RawGait(creature);
             var was = gaitMoving.Contains(creature);
             var moving = !still && CrawlGaitRules.IsMoving(was, raw.x, raw.y, ModOptions.CrawlStartSpeed, ModOptions.CrawlStopSpeed);
-            if (moving != was)
-            {
-                ShowGait(creature, moving ? "crawling" : "kneeling", raw);
-            }
+            var crawls = CrawlGaitRules.ShowsCrawl(ModOptions.CrawlAnimation, moving);
+            ShowGait(creature, crawls ? "crawling" : "kneeling", raw);
             if (moving)
             {
                 gaitMoving.Add(creature);
@@ -545,7 +554,7 @@ namespace AchillesTendon
             {
                 gaitMoving.Remove(creature);
             }
-            var gait = CrawlGaitRules.KneelGait(moving, raw.x, raw.y);
+            var gait = CrawlGaitRules.KneelGait(crawls, raw.x, raw.y);
             creature.animator.SetFloat(Creature.hashSpeed, gait.Speed);
             creature.animator.SetFloat(Creature.hashStrafe, gait.Strafe);
         }

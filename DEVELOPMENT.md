@@ -291,3 +291,13 @@ Fix (`Logic/CrawlHeightGuard`, `CrippleController.GuardDefense`, `StayDown`): wh
 Headset (Nadi, 2026-12-02): a crawler slid to a weapon, played the pickup standing, then lay down again at once. Read in ThunderRoad 1.3.2: the only PickupItem node is in BehaviorTree_HumanUnarmed, with useIK false and pickupAnimationId HumanPickup, a standing bend-down played by Creature.PlayAnimation (GrabCoroutine). The same node's GrabIKCoroutine reaches the hand to the item by IK and grabs it without a clip; its height writes happen at the end of the frame, and the crawl writes Crawl Body Height in the next Update before the animator runs (derived from Unity's order, not measured).
 
 Built: GroundPickup sets useIK on every PickupItem node of a crawler's own tree (each creature's tree and its ForceID sub-trees are per-creature clones: ChildTreeNode.CompleteCloneCoroutine), walked once per tree (private ChildTreeNode.childTree read by reflection), retried after 1 s when no node was found yet; the game's values come back when the crawl ends or the creature is untracked. Logic: GroundPickupRules (tests GroundPickupRulesTests). Not seen in the headset: whether the IK reach looks right from the sitting or kneeling crawl, and whether the hand reaches an item lying behind the crawler (the IK grabs after 0.75 s in any case).
+
+## v0.8.20: Crawl Animation off by default (2026-12-02)
+
+Headset (Nadi, 2026-12-02, game 1.4.0): "entfernen wir die am boden schwimmen animation", and a crawler was "schwimmend am boden und im nächsten Moment Hände hebt, dann wieder schwimmen". Player.log 15:11:56-15:12:11 (Debug Logging): a kneeler's GAIT went crawling <-> kneeling ten times in 16 s, once after 0.16 s; the animator's Height was 0.20 in all 667 traced frames of the living crawler, so the height was not the cause. The switch is the animator's Crawling clip against the resting pose (Crouch_Idle for kneelers, sitting for sitters).
+
+Built: Mod Menu "Crawl Animation" (off). Off: CrawlGaitRules.ShowsCrawl is false, a moving kneeler keeps Speed at KneelHoldSpeed and a moving sitter keeps Speed/Strafe 0, so they move in their resting pose and the pose never switches; the Sit Down Delay hold is skipped. On: as before. Not seen in the headset: how the shuffle in the resting pose looks at Crawl Speed x0.3.
+
+The same log confirms v0.8.19's pickup: PICKUP "2 pickup node(s) reach by IK while crawling", and the IK pickup's height writes (read 0.41 and 0.54 before the crawl's own write at 15:12:04.99 and 15:12:05.50) reached no traced frame. Nadi: picking up the sword works.
+
+Game update: Steam updated Blade & Sorcery to 1.4.0.261127001 on 2026-12-02 13:29 local. The engine facts in this file were read in 1.3.2; this build compiles against 1.4.0.

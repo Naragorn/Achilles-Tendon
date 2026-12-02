@@ -61,6 +61,15 @@ namespace AchillesTendon.Logic
             return new CrawlGait { Speed = lastSpeed * scale, Strafe = lastStrafe * scale };
         }
 
+        /// <summary>Crawl Animation, off since v0.8.20 (Nadi 2026-12-02: the crawl looked like swimming on the ground).</summary>
+        public const bool DefaultCrawlAnimation = false;
+
+        /// <summary>
+        /// Whether the animator shows its Crawling clip. Off: a moving NPC keeps its resting pose (kneeling upright, or
+        /// sitting) and shuffles along in it, so the pose no longer switches with every start and stop of the AI's moves.
+        /// </summary>
+        public static bool ShowsCrawl(bool crawlAnimation, bool moving) => crawlAnimation && moving;
+
         public static bool IsMoving(bool wasMoving, float speed, float strafe, float start, float stop)
         {
             var magnitude = Math.Max(Math.Abs(speed), Math.Abs(strafe));

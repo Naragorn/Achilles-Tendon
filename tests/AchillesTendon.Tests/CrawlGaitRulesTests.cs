@@ -106,5 +106,24 @@ namespace AchillesTendon.Tests
             Assert.Equal(0.3f, OptionSpecs.KneelChance.Default);
             Assert.Equal("30 %", OptionSpecs.KneelChance.Label(0.3f));
         }
+
+        // Nadi 2026-12-02: "entfernen wir die am boden schwimmen animation", and "schwimmend am boden ... im nächsten
+        // moment hände hebt dann wieder schwimmen". Player.log 15:11:56-15:12:11: a kneeler's GAIT went crawling <->
+        // kneeling ten times in 16 s (once after 0.16 s). Without the crawl clip the pose never switches.
+        [Theory]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, false)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        public void TheCrawlClip_ShowsOnlyWithCrawlAnimationOn_AndWhileMoving(bool crawlAnimation, bool moving, bool shows)
+        {
+            Assert.Equal(shows, CrawlGaitRules.ShowsCrawl(crawlAnimation, moving));
+        }
+
+        [Fact]
+        public void CrawlAnimation_IsOffByDefault()
+        {
+            Assert.False(CrawlGaitRules.DefaultCrawlAnimation);
+        }
     }
 }

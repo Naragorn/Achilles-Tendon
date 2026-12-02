@@ -63,6 +63,11 @@ namespace AchillesTendon
         [ModOptionSlider]
         public static float KneelChance = OptionSpecs.KneelChance.Default;
 
+        [ModOption("Crawl Animation", "On: a moving NPC with a cut tendon uses the game's crawl animation. Off: it keeps kneeling or sitting and shuffles along in that pose.")]
+        [ModOptionCategory(TendonCategory, 0)]
+        [ModOptionOrder(8)]
+        public static bool CrawlAnimation = CrawlGaitRules.DefaultCrawlAnimation;
+
         [ModOption("Crawl Speed", "Movement speed while crawling, relative to walking.", nameof(CrawlSpeedValues))]
         [ModOptionCategory(TendonCategory, 0)]
         [ModOptionOrder(6)]
