@@ -28,6 +28,9 @@ namespace AchillesTendon
         // Crawling NPCs whose defense's blocking IK we switched off (CrawlHeightGuard), with the values to restore.
         private readonly Dictionary<Creature, KeyValuePair<bool, bool>> defenseIKBefore = new Dictionary<Creature, KeyValuePair<bool, bool>>();
 
+        // Crawlers pick a weapon up by reaching, not with the game's standing pickup clip (GroundPickupRules).
+        private readonly GroundPickup groundPickup = new GroundPickup();
+
         // Crawl Turn Speed: crawling NPCs whose locomotion.turnSpeed we lowered, with the game's value.
         private readonly Dictionary<Creature, float> turnSpeedBefore = new Dictionary<Creature, float>();
 
@@ -350,6 +353,7 @@ namespace AchillesTendon
             meleeBefore.Remove(creature);
             // Put back, not only forgotten: creatures are pooled, the next spawn must block as the game wants.
             RestoreDefense(creature);
+            groundPickup.Release(creature);
             turnSpeedBefore.Remove(creature);
             gaitMoving.Remove(creature);
             lastPoseLog.Remove(creature);
@@ -401,6 +405,7 @@ namespace AchillesTendon
         {
             LogPose(creature);
             GuardDefense(creature);
+            groundPickup.Guard(creature);
             // Knocked over (a hard hit, a kick, a push): down until it lies still, then back into the crawl pose without the
             // game's get-up clip (CrippleRules.CrawlerStepFor). Meanwhile it does not move, its legs keep the game's pins
             // and it does not swing (IsCrawlingUp).
@@ -1130,6 +1135,7 @@ namespace AchillesTendon
                 meleeBefore.Remove(creature);
             }
             RestoreDefense(creature);
+            groundPickup.Release(creature);
         }
 
         // The controller instance is the modifier key, so only its own hold is removed.
