@@ -85,3 +85,9 @@ Separate mod. Realistic crippling hit: a cut to the Achilles tendon takes the en
 After each step: build, test in game, and note what was verified vs. assumed (in `DEVELOPMENT.md`). `README.md` is only for players: what the mod does, install, Mod Menu, compat; no implementation detail (Nadi, 2026-11-17).
 
 **Deploy (rule, user 2026-11-18): always both installs.** Every committed, tested build goes into the Linux Steam copy and the Windows Steam copy of Blade & Sorcery (`…/BladeAndSorcery_Data/StreamingAssets/Mods/AchillesTendon`; on Windows Vortex manages the Mods folder, the mod lies next to the others), never only one. Use `tools/deploy.sh` (builds Release, refuses uncommitted `src` changes, copies DLL + manifest into both Mods folders, checks the md5 of all copies). Not while a harness run or the game uses the Linux install.
+
+## Two working copies (since 2026-12-02)
+
+- Linux works in `~/Projects/AchillesBAS` (btrfs), Windows in `D:\Modding\AchillesBAS` (NTFS, the Games drive). They are separate clones; GitHub (`origin`) is the only link between them. Linux no longer builds, runs or commits in the Windows copy: heavy writes through the Linux ntfs3 driver corrupted the drive's MFT (chkdsk 2026-12-02).
+- Start of work on either side: `git pull`. End: commit and `git push`. A branch that the other side should see must be pushed.
+- Untracked things (`artifacts/`, builds) are not shared; what the other side needs goes into a committed file.
