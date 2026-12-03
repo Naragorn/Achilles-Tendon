@@ -140,6 +140,7 @@ namespace AchillesTendon
                 + " hit=" + (on ? animator.GetBool(Brain.hashHit).ToString() : "-")
                 + " busy=" + (on ? creature.IsAnimatorBusy().ToString() : "-")
                 + " cower=" + (fear != null && fear.isCowering)
+                + " dint=" + (on ? animator.GetBool(Creature.hashDynamicInterrupt).ToString() : "-")
                 + " fb=" + (on ? FullBodyClips(animator) : "-");
         }
 

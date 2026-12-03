@@ -90,6 +90,16 @@ namespace AchillesTendon
 
         // Crawlers whose stagger runs without its standing clip, and when it ends (CrawlReactionGuard.StaggerStepFor).
         private readonly Dictionary<Creature, float> staggerHeldUntil = new Dictionary<Creature, float>();
+
+        // Crawlers whose brain is off (Brain.isUnconscious, e.g. the player's Discombobulate stun), for the BRAIN OFF/ON
+        // lines and their pose windows (Debug Logging).
+        private readonly HashSet<Creature> brainOff = new HashSet<Creature>();
+
+        // The stun's clips when the NPC's hit reaction names none (as SkillDiscombobulate.StunCreature falls back).
+        private const string DefaultStunAnimationId = "HumanStun";
+
+        // SkillDiscombobulate keeps a stun in this creature variable: (wake time, stun time, refresh count). Read in 1.4.0.
+        private const string StunWakeTimeVariable = "StunWakeTime";
         private const float TurnWatchSeconds = 2f;
         // 0.5 degrees: with Crawl Turn Speed 25 % a frame turns only 2-6 degrees, so 2 cut the turn's tail off.
         private const float TurnLogMinDegrees = 0.5f;
@@ -372,6 +382,7 @@ namespace AchillesTendon
             gaitShown.Remove(creature);
             falls.Remove(creature);
             EndHeldStagger(creature);
+            brainOff.Remove(creature);
         }
 
         private static CrippledCreatureState StateOf(Creature creature)
@@ -1120,9 +1131,9 @@ namespace AchillesTendon
         }
 
         /// <summary>
-        /// The game's standing reactions must not play on a crawler (CrawlReactionGuard), and both are handled before the
+        /// The game's standing reactions must not play on a crawler (CrawlReactionGuard), and all are handled before the
         /// animator runs: the stagger loses its standing clip and runs on for Crawler Stagger Time, the cower is ended
-        /// the game's own way. Called every frame right before the animators
+        /// the game's own way, the stun loses its clip and runs on. Called every frame right before the animators
         /// (PreAnimatorHook, after every script's Update: DMCS starts its cower in its ScriptUpdate, after Achilles'), from
         /// the end of every hit on a crawler (AchillesTendonScript.OnCreatureHit, OnEnd, which Creature.Damage raises right
         /// after the game's hit reaction started its stagger: its clip goes inside the hit, before any other script runs), and
@@ -1140,7 +1151,7 @@ namespace AchillesTendon
             var hitTrigger = animator.isActiveAndEnabled && animator.GetBool(Brain.hashHit);
             var held = staggerHeldUntil.TryGetValue(creature, out var heldUntil);
             var now = UnityEngine.Time.time;
-            switch (CrawlReactionGuard.StaggerStepFor(hitTrigger, held, now, heldUntil))
+            switch (CrawlReactionGuard.StaggerStepFor(hitTrigger, held, now, heldUntil, creature.brain.isUnconscious))
             {
                 case StaggerStep.TakeBackClip:
                     // The animator never plays the standing clip; the game's StaggerCoroutine runs on (it waits for IsBusy,
@@ -1158,10 +1169,10 @@ namespace AchillesTendon
             }
             var fear = instance.GetModule<BrainModuleFear>(autoAddModuleIfMissing: false);
             var cowering = fear != null && fear.isCowering;
-            var cower = CrawlReactionGuard.CowerStopFor(cowering, cowering && CowerClipPlays(animator, fear));
-            if (cower != CowerStop.None)
+            var cower = CrawlReactionGuard.ClipStopFor(cowering, cowering && ClipPlays(animator, fear.cowerAnimation));
+            if (cower != ClipStop.None)
             {
-                if (cower == CowerStop.Interrupt)
+                if (cower == ClipStop.Interrupt)
                 {
                     creature.StopAnimation(interrupt: true);
                 }
@@ -1173,23 +1184,100 @@ namespace AchillesTendon
                 trace.Watch(creature, "COWER STOPPED", 2f);
                 ModLog.Verbose("COWER STOPPED | " + GameAdapters.Label(creature) + " | " + cower + " | via " + via + " | " + busy);
             }
+            // The stun (SkillDiscombobulate): only its clip goes. Its brain stays off and its wake-up timer runs, and its
+            // stagger is held until the brain is back (StaggerStepFor), as the game's stagger waits for the stun clip. At
+            // the wake-up SkillDiscombobulate.EndStun stops the clip plainly, which has nothing left to end, and switches
+            // the brain back on.
+            var stun = StunClipsSet(creature, animator) ? StunAnimation(instance) : null;
+            var stunStarted = stun != null && IsClipOf(creature.GetOverrideClip(Creature.clipIndex.dynamicLoopClip), stun);
+            var stunStop = CrawlReactionGuard.ClipStopFor(stunStarted, stunStarted && ClipPlays(animator, stun));
+            if (stunStop != ClipStop.None)
+            {
+                creature.StopAnimation(interrupt: stunStop == ClipStop.Interrupt);
+                var busy = ClearBusyLeftBehind(creature);
+                trace.Watch(creature, "STUN CLIP STOPPED", 2f);
+                ModLog.Verbose("STUN CLIP STOPPED | " + GameAdapters.Label(creature) + " | " + stunStop + " | via " + via + " | " + busy
+                    + " | " + StunState(creature));
+            }
+            TraceBrain(creature, via);
         }
 
-        // One of the cower's clips (BrainModuleFear.cowerAnimation, played through Creature.PlayAnimation) is the current or
-        // the next clip of the animator's FullBody layer, the layer the dynamic clips play on (as FallHoldsStanding reads
+        // A start, loop and end clip play through Creature.PlayAnimation (it sets DynamicLoop3; the stun's AnimationData has
+        // the three). Read first, so the stun's clips are only looked up while such clips play.
+        private static bool StunClipsSet(Creature creature, UnityEngine.Animator animator)
+        {
+            return creature.isPlayingDynamicAnimation && animator.isActiveAndEnabled && animator.GetBool(Creature.hashDynamicLoop3);
+        }
+
+        // The stun's clips: BrainModuleHitReaction.stunAnimationID, the id its StaggerCoroutine plays (as does
+        // SkillDiscombobulate.StunCreature for a stun without a hit).
+        private static AnimationData StunAnimation(BrainData instance)
+        {
+            var reaction = instance.GetModule<BrainModuleHitReaction>(autoAddModuleIfMissing: false);
+            var id = reaction != null && !string.IsNullOrWhiteSpace(reaction.stunAnimationID) ? reaction.stunAnimationID : DefaultStunAnimationId;
+            return Catalog.TryGetData<AnimationData>(id, out var data, logWarning: false) ? data : null;
+        }
+
+        private static string StunState(Creature creature)
+        {
+            return creature.TryGetVariable<(float, float, int)>(StunWakeTimeVariable, out var stun)
+                ? "stunned, wakes in " + (stun.Item1 - UnityEngine.Time.time).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"
+                : "not stunned";
+        }
+
+        // Debug Logging: when a crawler's brain goes off and comes back (the stun), with a pose window each, so the log
+        // shows that it stays down through the wake-up too.
+        private void TraceBrain(Creature creature, string via)
+        {
+            var off = creature.brain.isUnconscious;
+            if (off == brainOff.Contains(creature))
+            {
+                return;
+            }
+            if (off)
+            {
+                brainOff.Add(creature);
+            }
+            else
+            {
+                brainOff.Remove(creature);
+            }
+            var what = off ? "BRAIN OFF" : "BRAIN ON";
+            trace.Watch(creature, what, 3f);
+            ModLog.Verbose(what + " | " + GameAdapters.Label(creature) + " | via " + via + " | " + StunState(creature));
+        }
+
+        // One of the clips of an AnimationData played through Creature.PlayAnimation (the cower's, the stun's) is the current
+        // or the next clip of the animator's FullBody layer, the layer the dynamic clips play on (as FallHoldsStanding reads
         // the kneeler's fall forward).
-        private static bool CowerClipPlays(UnityEngine.Animator animator, BrainModuleFear fear)
+        private static bool ClipPlays(UnityEngine.Animator animator, AnimationData animation)
         {
             var layer = animator.GetLayerIndex(FullBodyLayer);
-            if (layer < 0 || fear.cowerAnimation == null || fear.cowerAnimation.animationClips == null)
+            if (layer < 0 || animation == null || animation.animationClips == null)
             {
                 return false;
             }
             var current = animator.GetCurrentAnimatorClipInfo(layer);
             var next = animator.GetNextAnimatorClipInfo(layer);
-            foreach (var clip in fear.cowerAnimation.animationClips)
+            foreach (var clip in animation.animationClips)
             {
                 if (clip != null && clip.animationClip != null && (HasClip(current, clip.animationClip) || HasClip(next, clip.animationClip)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsClipOf(UnityEngine.AnimationClip clip, AnimationData animation)
+        {
+            if (clip == null || animation == null || animation.animationClips == null)
+            {
+                return false;
+            }
+            foreach (var each in animation.animationClips)
+            {
+                if (each != null && each.animationClip == clip)
                 {
                     return true;
                 }

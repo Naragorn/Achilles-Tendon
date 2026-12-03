@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Did a crawler stand up when it was hit or made to cower? Reads the Achilles FRAME lines (Debug Logging) of a
-Player.log from harness/probe/crawler-reactions.txt or harness/compat/dmcs-cower.txt and prints, per event (each hit
-on a crawler, each DMCS cower): the animated hips before it, the highest animated and physical hips in the 1.5 s after
-it (cut short by the next event), how many frames the animated hips were more than 0.15 m above before, the guard's
-STAGGER/COWER lines and the FullBody layer's clips (fb=). Then, from the harness steps, how long each stagger lasted:
+"""Did a crawler stand up when it was hit, made to cower or stunned? Reads the Achilles FRAME lines (Debug Logging) of a
+Player.log from harness/probe/crawler-reactions.txt, harness/probe/crawler-stun.txt or harness/compat/dmcs-cower.txt
+and prints, per event (each hit on a crawler, each DMCS cower, each wake-up from a stun: BRAIN ON): the animated hips
+before it, the highest animated and physical hips in the 1.5 s after it (cut short by the next event), how many frames
+the animated hips were more than 0.15 m above before, the guard's STAGGER/COWER/STUN/BRAIN lines, the FullBody layer's
+clips (fb=) and when the FRAME lines first show the stagger back at None. A wake-up has no frames before it (its pose
+window starts with it): its first frame is the reference, marked *. Then, from the harness steps, how long each stagger lasted:
 from a hit-npc step to the next "expect-npc stagger None" step (v0.8.22 probes; the game's own stagger on a standing NPC
 is probe D). A crawler sits or kneels with animated hips at
 0.1-0.4 m; standing is about 0.9 m. The "hit Head" rows are the probes' kills (the dying clip rises too) and the
@@ -18,7 +20,7 @@ TS = re.compile(r"^(\S+) ")
 FRAME = re.compile(r"FRAME \| (\S+ #-?\d+) \| (.*?) t=([\d.]+) f=(\d+) \| state=(\w+) ragdoll=(\w+) up=(\w+) \| hips=([\d.\-]+) anim=([\d.\-]+)(.*)$")
 HIT = re.compile(r"\[AchillesTendon\] (?:miss \([^)]*\)|HEEL HIT) \| target=(\S+ #-?\d+) \| part=\S+ type=(\w+)")
 COWER = re.compile(r"\[DMCS\]\[Disarm Strike\] (\S+) cowers now")
-GUARD = re.compile(r"\[AchillesTendon\] (STAGGER STOPPED|STAGGER CLIP STOPPED|STAGGER ENDS|COWER STOPPED) \| (\S+ #-?\d+) \| (.*)$")
+GUARD = re.compile(r"\[AchillesTendon\] (STAGGER STOPPED|STAGGER CLIP STOPPED|STAGGER ENDS|COWER STOPPED|STUN CLIP STOPPED|BRAIN OFF|BRAIN ON) \| (\S+ #-?\d+) \| (.*)$")
 STEP = re.compile(r"\[BasHarness\] STEP \d+/\d+ PASS line (\d+): (.*?) -- ")
 EXTRA = re.compile(r"stagger=(\w+) hit=(\w+) busy=(\w+) cower=(\w+)")
 SPEED = re.compile(r"speed=([\-\d.]+)")
@@ -58,6 +60,8 @@ def analyse(path):
         m = GUARD.search(line)
         if m:
             guards.append((t, m.group(1), m.group(2), m.group(3)))
+            if m.group(1) == "BRAIN ON":
+                events.append((t, "wake", m.group(2)))
     print(path)
     print("  event  | npc              | before anim | max anim after (frame +n) | max hips after | frames anim>+0.15 | guard")
     events.sort()
@@ -75,8 +79,9 @@ def analyse(path):
                 end = min(end, t2)
                 break
         after = [f for f in mine if t <= f[0] < end]
-        if not after or not before:
+        if not after:
             continue
+        # a wake-up's pose window starts with it: no frames before, its first frame is the reference (marked *)
         base = sorted(f[3] for f in before)[len(before) // 2] if before else after[0][3]
         top = max(after, key=lambda f: f[3])
         tophips = max(f[4] for f in after)
@@ -88,14 +93,23 @@ def analyse(path):
             m2 = FB.search(f[5])
             if m2 and m2.group(1) not in clips:
                 clips.append(m2.group(1))
-        print("  %-14s | %-20s | %11.3f | %.3f (f+%d)%s | %.3f | %d of %d%s | %s" % (
-            kind, label, base, top[3], top[2] - first,
+        print("  %-14s | %-20s | %11s | %.3f (f+%d)%s | %.3f | %d of %d%s | %s" % (
+            kind, label, ("%.3f" % base) + ("" if before else "*"), top[3], top[2] - first,
             "" if not jumped else ", first f+%d" % (jumped[0][2] - first),
             tophips, len(jumped), len(after),
             "" if not jumped else " (%.2f s)" % (jumped[-1][0] - jumped[0][0]),
             "; ".join("%s %s" % (x[1], x[3]) for x in g) or "-"))
         if clips:
             print("  %14s   FullBody clips after it: %s" % ("", ", ".join(clips)))
+        if kind.startswith("hit"):
+            # the first FRAME line after the hit with the stagger back at None (the window ends with the next event)
+            staggers = [(f[0], EXTRA.search(f[5])) for f in mine if t <= f[0] < (end if end > t + 1.5 else t + 1.5)]
+            staggers = [(t2, m2.group(1)) for t2, m2 in staggers if m2]
+            seen = [x for x in staggers if x[1] != "None"]
+            back = [x for x in staggers if x[1] == "None" and seen and x[0] > seen[0][0]]
+            if seen:
+                print("  %14s   stagger %s, %s" % ("", seen[0][1], "None at +%.2f s" % (back[0][0] - t) if back
+                      else "still %s at +%.2f s (end of its FRAME lines)" % (staggers[-1][1], staggers[-1][0] - t)))
 
 
 def stagger_times(path):

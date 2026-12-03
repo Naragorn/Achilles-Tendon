@@ -1,0 +1,63 @@
+# DMCS compat (v0.8.23): a stunned crawler stays staggered through its stun, as a stunned standing NPC does, so DMCS's
+# hand-hit disarm with Disarm Requires Stagger (default on) works on it for the whole stun.
+# - In the game the stagger that a stunning hit starts waits for the stun clip (BrainModuleHitReaction.StaggerCoroutine
+#   waits while IsBusy), so a stunned NPC counts as staggered until its stun ends (v0.8.22 run 20261203-192652: the
+#   brain came back 7.1 s after the hit, stagger still Full).
+# - Achilles takes the stun clip away on a crawler and holds the stagger itself; the first v0.8.23 build ended it after
+#   Crawler Stagger Time (0.8 s), which also restarted the stun's 6 s (UpdateStunStart).
+# Needs DMCS loaded too:
+#   DMCS_MOD=../DMCS/src/DMCS/bin/Release/net472 tools/harness.sh harness/compat/dmcs-stun-disarm.txt
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Disarm Requires Stagger" true
+set-option DMCS "Body Hit Drop" false
+set-option DMCS "Disarmed Shock Chance" 0
+set-option DMCS "Disarmed Back Off Chance" 0
+set-option DMCS "Disarmed Cower Chance" 0
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "DMCS Adrenaline" false
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+player-skill Discombobulate true
+
+spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 1.0
+hit-npc Head type=Blunt velocity=8 damage=1 swing=0
+expect-npc tree False within=0.3
+wait 3
+expect-npc stagger Full within=0.1
+mark
+hit-npc RightHand
+expect-log [DMCS][Disarm Strike] disarmed
+expect-npc tree True within=8
+expect-npc stagger None within=2
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+press DMCS "Reset To Defaults"
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+set-option AchillesTendon "DMCS Adrenaline" true
+expect-no-log Exception
+quit

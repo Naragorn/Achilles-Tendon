@@ -114,6 +114,7 @@ namespace AchillesTendon.Tests
         [InlineData("featureOff")]
         [InlineData("notDown")]
         [InlineData("staggered")]
+        [InlineData("unconscious")]
         public void No_clip_search_when_no_swing_would_be_due(string blocker)
         {
             var input = Ready();
@@ -129,6 +130,7 @@ namespace AchillesTendon.Tests
                 case "featureOff": input.FeatureOn = false; break;
                 case "notDown": input.IsDown = false; break;
                 case "staggered": input.IsStaggered = true; break;
+                case "unconscious": input.IsUnconscious = true; break;
             }
 
             Assert.False(GroundFightRules.Decide(input).LookForClips);
@@ -137,6 +139,18 @@ namespace AchillesTendon.Tests
         // v0.8.22: a hit staggers a crawler without the game's standing clip (CrawlReactionGuard), for Crawler Stagger
         // Time. A staggered NPC does not attack (the game's melee waits while Brain.currentStagger is set); the crawler's
         // ground swing waits the same way. Its scream does not.
+        // A stunned NPC (the player's Discombobulate skill) has its brain off for the stun (SkillDiscombobulate.BrainToggle,
+        // Brain.isUnconscious): it does not attack. The crawler's ground swing waits the same way. Its voice refuses
+        // anyway while unconscious (BrainModuleSpeak.Play, CantSpeak).
+        [Fact]
+        public void No_attack_while_unconscious()
+        {
+            var input = Ready();
+            input.IsUnconscious = true;
+
+            Assert.False(GroundFightRules.Decide(input).Attack);
+        }
+
         [Fact]
         public void No_attack_while_staggered_but_it_still_screams()
         {

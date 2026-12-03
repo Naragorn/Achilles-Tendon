@@ -15,30 +15,41 @@ namespace AchillesTendon.Tests
         // Nadi 2026-12-03 ("bau um"): only the standing clip goes. The stagger runs on for Crawler Stagger Time, so DMCS's
         // Disarm Requires Stagger, judged at the start of the next hit (DMCS HitInfo.RecordStart), still finds the crawler
         // staggered. Before, the guard ended the whole stagger inside the hit, and a hand hit never disarmed a crawler.
+        // A stunned NPC (the player's Discombobulate skill) stays staggered until its stun ends: the game's stagger waits
+        // for the stun clip (BrainModuleHitReaction.StaggerCoroutine waits while IsBusy). v0.8.22 run 20261203-192652:
+        // the brain came back 7.1 s after the stunning hit, stagger still Full. On a crawler the stun clip is taken away, so
+        // the hold lasts while its brain is off (Brain.isUnconscious, set only by SkillDiscombobulate.BrainToggle in
+        // 1.4.0). Ended after Crawler Stagger Time instead (first v0.8.23 build, run 20261203-192842), the stagger was over
+        // at 0.8 s, DMCS's Disarm Requires Stagger refused a stunned crawler after that, and the coroutine's
+        // UpdateStunStart restarted the stun's 6 s (brain back after 7.95 s).
         [Theory]
-        [InlineData(false, false, 10f, 0f, StaggerStep.None)] // nothing: most frames
-        [InlineData(true, false, 10f, 0f, StaggerStep.TakeBackClip)] // a hit's stagger, or the parry recoil (Hit trigger without Brain.currentStagger)
-        [InlineData(true, true, 10f, 10.5f, StaggerStep.TakeBackClip)] // a second hit while held: its clip goes too, the hold starts again
-        [InlineData(false, true, 10f, 10.5f, StaggerStep.None)] // held: the crawler pauses and counts as staggered
-        [InlineData(false, true, 10.5f, 10.5f, StaggerStep.End)] // time up: IsBusy cleared, the game's coroutine ends the stagger
-        [InlineData(false, true, 11f, 10.5f, StaggerStep.End)]
-        public void A_crawlers_stagger_loses_only_its_standing_clip(bool hitTriggerSet, bool held, float now, float heldUntil, StaggerStep step)
+        [InlineData(false, false, 10f, 0f, false, StaggerStep.None)] // nothing: most frames
+        [InlineData(true, false, 10f, 0f, false, StaggerStep.TakeBackClip)] // a hit's stagger, or the parry recoil (Hit trigger without Brain.currentStagger)
+        [InlineData(true, true, 10f, 10.5f, false, StaggerStep.TakeBackClip)] // a second hit while held: its clip goes too, the hold starts again
+        [InlineData(false, true, 10f, 10.5f, false, StaggerStep.None)] // held: the crawler pauses and counts as staggered
+        [InlineData(false, true, 10.5f, 10.5f, false, StaggerStep.End)] // time up: IsBusy cleared, the game's coroutine ends the stagger
+        [InlineData(false, true, 11f, 10.5f, false, StaggerStep.End)]
+        [InlineData(false, true, 11f, 10.5f, true, StaggerStep.None)] // stunned: held until its brain is back
+        [InlineData(true, true, 11f, 10.5f, true, StaggerStep.TakeBackClip)] // a hit while stunned: its clip goes too
+        public void A_crawlers_stagger_loses_only_its_standing_clip(bool hitTriggerSet, bool held, float now, float heldUntil, bool brainOff, StaggerStep step)
         {
-            Assert.Equal(step, CrawlReactionGuard.StaggerStepFor(hitTriggerSet, held, now, heldUntil));
+            Assert.Equal(step, CrawlReactionGuard.StaggerStepFor(hitTriggerSet, held, now, heldUntil, brainOff));
         }
 
+        // The cower (BrainModuleFear.Panic) and the stun (the player's Discombobulate skill: the stagger coroutine plays
+        // HumanStun 0.2 s after the head hit) are standing full-body clips the game starts with Creature.PlayAnimation.
         // Run 20261203-155031 (DMCS cower, first fix): DMCS starts the panic in its ScriptUpdate, after Achilles', so the
         // animator took the cower's first clip in that frame. Cancelled the next frame without a cut, it played on and
         // stood the crawler up (animated hips 0.19 -> 0.89 m). The busy-state count read 0 meanwhile: it does not see
-        // the dynamic clips, so it cannot tell whether a cower clip plays.
+        // the dynamic clips, so it cannot tell whether such a clip plays.
         [Theory]
-        [InlineData(false, false, CowerStop.None)]
-        [InlineData(false, true, CowerStop.None)] // the clip is left over from a cower that already ended: not ours to cut
-        [InlineData(true, false, CowerStop.Cancel)] // started this frame before the animator ran: its clips never play
-        [InlineData(true, true, CowerStop.Interrupt)] // its clip plays already: cut, or it runs on and stands it up
-        public void A_crawlers_cower_ends_before_it_shows(bool cowering, bool cowerClipPlays, CowerStop stop)
+        [InlineData(false, false, ClipStop.None)]
+        [InlineData(false, true, ClipStop.None)] // the clip is left over from a reaction that already ended: not ours to cut
+        [InlineData(true, false, ClipStop.Cancel)] // started this frame before the animator ran: its clips never play
+        [InlineData(true, true, ClipStop.Interrupt)] // its clip plays already: cut, or it runs on and stands it up
+        public void A_standing_clip_on_a_crawler_ends_before_it_shows(bool started, bool clipPlays, ClipStop stop)
         {
-            Assert.Equal(stop, CrawlReactionGuard.CowerStopFor(cowering, cowerClipPlays));
+            Assert.Equal(stop, CrawlReactionGuard.ClipStopFor(started, clipPlays));
         }
 
         // The guard runs right before the animators (PreAnimatorHook). ScriptUpdate guards as well only for frames the

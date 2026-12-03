@@ -87,6 +87,7 @@ namespace AchillesTendon
                     HasAttackClip = fighter.AttackClips.Count > 0,
                     IsPlayingAnimation = creature.isPlayingDynamicAnimation,
                     IsStaggered = creature.brain != null && creature.brain.currentStagger != Brain.Stagger.None,
+                    IsUnconscious = creature.brain != null && creature.brain.isUnconscious,
                     DistanceToPlayer = DistanceToPlayer(creature),
                     AttackRange = ModOptions.GroundAttackRange,
                     SinceLastAttack = time - fighter.LastAttackTime,

@@ -20,21 +20,21 @@ namespace AchillesTendon.Logic
         End,
     }
 
-    /// <summary>How a crawler's cower is ended (CrawlReactionGuard.CowerStopFor).</summary>
-    public enum CowerStop
+    /// <summary>How a standing full-body clip on a crawler is ended, the cower's or the stun's (CrawlReactionGuard.ClipStopFor).</summary>
+    public enum ClipStop
     {
-        /// <summary>Not cowering.</summary>
+        /// <summary>Nothing started.</summary>
         None,
 
         /// <summary>
-        /// Started this frame, before the animator ran: the game's BrainModuleFear.StopPanic is enough (its
-        /// Creature.StopAnimation takes the clip's loop flag down before the animator ever sees it).
+        /// Started this frame, before the animator ran: a plain Creature.StopAnimation is enough (the cower's through
+        /// BrainModuleFear.StopPanic); it takes the clip's loop flag (DynamicLoop3) down before the animator ever sees it.
         /// </summary>
         Cancel,
 
         /// <summary>
-        /// Its clips play already: cut them first (Creature.StopAnimation with interrupt). StopPanic alone stops them
-        /// plainly, which lets them run on into the cower's end clip.
+        /// Its clips play already: cut them (Creature.StopAnimation with interrupt). A plain stop lets them run on into
+        /// their end clip, standing too.
         /// </summary>
         Interrupt,
     }
@@ -51,8 +51,11 @@ namespace AchillesTendon.Logic
     /// - The cower: BrainModuleFear.Panic (DMCS Disarm Strike's Cower, the game's SkillIntimidation), the full-body
     ///   dynamic clip HumanCower. Ended with the game's StopPanic, as a hit ends a panic (BrainModuleFear.CreatureHit):
     ///   without its clip a cowering crawler would only freeze.
-    /// Both act before the animator runs. Read in ThunderRoad 1.4.0 (BrainModuleHitReaction, BrainModuleFear,
-    /// Creature.PlayAnimation/StopAnimation) and ThunderRoad.Utilities (BusyState).
+    /// - The stun (the player's Discombobulate skill, a blunt head hit): the stagger coroutine plays HumanStun 0.2 s
+    ///   after the hit (SkillDiscombobulate.StunCreature plays it itself when no hit caused the stun). Only its clip
+    ///   goes; the stun runs on (brain off, eyes shut, no moving, SkillDiscombobulate's wake-up timer).
+    /// All act before the animator runs. Read in ThunderRoad 1.4.0 (BrainModuleHitReaction, BrainModuleFear,
+    /// SkillDiscombobulate, Creature.PlayAnimation/StopAnimation) and ThunderRoad.Utilities (BusyState).
     /// </summary>
     public static class CrawlReactionGuard
     {
@@ -66,33 +69,41 @@ namespace AchillesTendon.Logic
 
         /// <summary>
         /// The stagger on a crawler: a set Hit trigger is taken back (a new stagger, the parry recoil, or a second hit
-        /// while one is held, which starts the hold again); a held stagger ends when its time is up.
+        /// while one is held, which starts the hold again); a held stagger ends when its time is up and the crawler's
+        /// brain is on. A stunned NPC stays staggered through its stun in the game (the stagger waits for the stun clip,
+        /// which a crawler does not get), so a stunned crawler's stagger is held until its brain comes back.
         /// </summary>
         /// <param name="hitTriggerSet">The animator's Hit trigger waits for the animator.</param>
         /// <param name="held">A stagger of this crawler runs without its clip.</param>
         /// <param name="now">Time.time.</param>
         /// <param name="heldUntil">When the held stagger ends (Crawler Stagger Time after its hit).</param>
-        public static StaggerStep StaggerStepFor(bool hitTriggerSet, bool held, float now, float heldUntil)
+        /// <param name="brainOff">Brain.isUnconscious: stunned, or waking from a stun (SkillDiscombobulate.EndStun switches
+        /// the brain on after 75 % of the stun's end clip).</param>
+        public static StaggerStep StaggerStepFor(bool hitTriggerSet, bool held, float now, float heldUntil, bool brainOff)
         {
             if (hitTriggerSet)
             {
                 return StaggerStep.TakeBackClip;
             }
-            return held && now >= heldUntil ? StaggerStep.End : StaggerStep.None;
+            return held && now >= heldUntil && !brainOff ? StaggerStep.End : StaggerStep.None;
         }
 
         /// <summary>
-        /// A cower is cut when one of its clips already plays (the animator's FullBody layer, current or next clip), else
-        /// cancelled. DMCS starts it in its ScriptUpdate, after Achilles' (run 20261203-155031), so without the player
-        /// loop hook the animator takes the first clip in that frame and the guard sees the cower one frame later.
+        /// A standing clip is cut when one of its clips already plays (the animator's FullBody layer, current or next
+        /// clip), else cancelled. DMCS starts its cower in its ScriptUpdate, after Achilles' (run 20261203-155031), so
+        /// without the player loop hook the animator takes the first clip in that frame and the guard sees it one frame
+        /// later.
         /// </summary>
-        public static CowerStop CowerStopFor(bool cowering, bool cowerClipPlays)
+        /// <param name="started">The reaction runs: cowering (BrainModuleFear.isCowering), or the stun's clips are set as the
+        /// playing three-clip animation (Creature.isPlayingDynamicAnimation, DynamicLoop3, its loop clip).</param>
+        /// <param name="clipPlays">One of its clips is on the animator's FullBody layer.</param>
+        public static ClipStop ClipStopFor(bool started, bool clipPlays)
         {
-            if (!cowering)
+            if (!started)
             {
-                return CowerStop.None;
+                return ClipStop.None;
             }
-            return cowerClipPlays ? CowerStop.Interrupt : CowerStop.Cancel;
+            return clipPlays ? ClipStop.Interrupt : ClipStop.Cancel;
         }
 
         /// <summary>

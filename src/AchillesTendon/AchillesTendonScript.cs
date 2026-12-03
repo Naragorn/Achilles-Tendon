@@ -163,13 +163,20 @@ namespace AchillesTendon
 
         // OnStart is used because Creature.Damage only raises OnEnd for hits that
         // do not kill; a killing heel cut must be seen too.
-        // OnEnd of a hit on a crawler: Creature.Damage raised the creature's own damage event just before this one, on
-        // which the game's hit reaction started its stagger (BrainModuleHitReaction.OnDamage -> TryPush). Its standing
-        // clip is taken back here, in the same call, before any animator update; the stagger runs on (CrawlReactionGuard).
+        // OnEnd of a hit: Creature.Damage raised the creature's own damage event just before this one, on which the game
+        // asked for its pain sound (BrainModuleSpeak.OnDamageEvent; the collapse cry is asked for after it, CollapseCry)
+        // and its hit reaction started the stagger (BrainModuleHitReaction.OnDamage -> TryPush). On a crawler the
+        // stagger's standing clip is taken back here, in the same call, before any animator update; the stagger runs on
+        // (CrawlReactionGuard).
         private void OnCreatureHit(Creature creature, CollisionInstance hit, EventTime eventTime)
         {
             if (eventTime == EventTime.OnEnd)
             {
+                if (creature != null)
+                {
+                    // After the game asked for its own pain sound for this hit (CollapseCry).
+                    cry.OnHitEnd(creature);
+                }
                 if (creature != null && cripple.IsCrawling(creature))
                 {
                     try
@@ -319,7 +326,7 @@ namespace AchillesTendon
                 // Captured before the collapse: the attack clips come from the standing stance.
                 groundFight.Start(creature, UnityEngine.Time.time);
                 cripple.Cripple(creature);
-                cry.Play(creature, UnityEngine.Time.time);
+                cry.Queue(creature, UnityEngine.Time.time);
                 // Tracked even with Bleed-Out off: it is paused then and starts when turned on.
                 bleed.Start(creature, part, hit.contactPoint);
                 dmcs.OnCrippled(creature, hit);

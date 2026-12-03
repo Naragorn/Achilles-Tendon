@@ -29,6 +29,12 @@ namespace AchillesTendon.Logic
         /// </summary>
         public bool IsStaggered;
 
+        /// <summary>
+        /// Its brain is off (Brain.isUnconscious): stunned by the player's Discombobulate skill (SkillDiscombobulate
+        /// .BrainToggle). An unconscious NPC does not attack.
+        /// </summary>
+        public bool IsUnconscious;
+
         public float DistanceToPlayer;
         public float AttackRange;
         public float SinceLastAttack;
@@ -70,6 +76,7 @@ namespace AchillesTendon.Logic
                 && input.IsAttacker
                 && !input.IsPlayingAnimation
                 && !input.IsStaggered
+                && !input.IsUnconscious
                 && input.DistanceToPlayer <= input.AttackRange
                 && input.SinceLastAttack >= input.AttackInterval;
             return new GroundFightDecision

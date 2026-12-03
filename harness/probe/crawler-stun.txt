@@ -1,0 +1,75 @@
+# Probe: the player's Discombobulate skill on a crawler (2026-12-03). A blunt head hit by a player with the skill
+# stuns the NPC: its brain goes off for 6 s (SkillDiscombobulate.StunCreature; Brain.updateTree false), and 0.2 s after
+# the hit its stagger plays the standing stun clip HumanStun (BrainModuleHitReaction.StaggerCoroutine), whose end clip
+# plays at the wake-up. Since v0.8.23 only that clip is taken away on a crawler; the stun runs on, and a stunned
+# crawler does not swing. Compare the FRAME lines (anim = animated hips above the feet, tools/crawler-reactions.py) and
+# the films with a run of the build before (red). The stun hit falls inside the CUT window (3 s); v0.8.23 adds windows
+# at STUN CLIP STOPPED, BRAIN OFF and BRAIN ON. Checks that the build before fails come after record-stop, so its run
+# still ends its films. Not in the default run.
+#   A  sitting crawler close to the player (Ground Attacks on), stunned 1.5 s after the cut, through the wake-up
+#   B  kneeler, the same
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Ground Attack Chance" 1
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+player-skill Discombobulate true
+
+# A. Sitting crawler, in reach of the player.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=1.6 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 1.2
+record-start stun-sit fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
+mark
+hit-npc Head type=Blunt velocity=8 damage=1 swing=0
+expect-npc tree False within=0.3
+wait 4.5
+expect-no-log GROUND ATTACK | HumanMale
+expect-npc tree True within=8
+wait 1.5
+record-stop
+expect-log STUN CLIP STOPPED | HumanMale
+expect-log BRAIN ON | HumanMale
+expect-no-log Exception
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# B. Kneeler.
+set-option AchillesTendon "Kneel Chance" 1
+spawn-npc HumanMale distance=1.6 angle=-60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log FALL FORWARD | HumanMale
+wait 1.2
+record-start stun-kneel fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
+mark
+hit-npc Head type=Blunt velocity=8 damage=1 swing=0
+expect-npc tree False within=0.3
+wait 4.5
+expect-no-log GROUND ATTACK | HumanMale
+expect-npc tree True within=8
+wait 1.5
+record-stop
+expect-log STUN CLIP STOPPED | HumanMale
+expect-log BRAIN ON | HumanMale
+expect-no-log Exception
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+quit

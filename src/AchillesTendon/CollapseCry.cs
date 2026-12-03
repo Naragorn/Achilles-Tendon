@@ -8,10 +8,12 @@ namespace AchillesTendon
     /// The NPC cries out with its own death sound when its tendon is cut and it goes down
     /// (Nadi, 2026-11-24: always, no option; the dialog is picked in CollapseVoiceRules).
     ///
-    /// Played in onCreatureHit at the hit's start, before the game's damage. The game's own pain
-    /// sound for that hit (BrainModuleSpeak.OnDamageEvent, "hit") is skipped while the voice is
-    /// still playing (read in 1.3.2), so the cry is not cut off by it; the first ground-fight
-    /// scream waits one Scream Interval (GroundFightController.Start).
+    /// Decided at the cutting hit's start (Queue), asked for at that hit's end (OnHitEnd,
+    /// CollapseVoiceRules.CryActionFor): in game 1.4.0 BrainModuleSpeak.Play loads the dialog in a
+    /// coroutine first, and the game's own pain sound for that hit ("hit", BrainModuleSpeak
+    /// .OnDamageEvent at the hit's end) stopped a cry asked for at the start. Once the cry plays,
+    /// the game skips its pain sounds for later hits while the voice is playing; the first
+    /// ground-fight scream waits one Scream Interval (GroundFightController.Start).
     ///
     /// With Debug Logging on, every line the voice tries to play in the next few seconds is logged
     /// (VOICE lines, from BrainModuleSpeak.OnTrySpeak), so a log shows what was heard after the cut.
@@ -28,29 +30,42 @@ namespace AchillesTendon
         }
 
         private readonly Dictionary<Creature, Watch> watches = new Dictionary<Creature, Watch>();
+        private readonly HashSet<Creature> queued = new HashSet<Creature>();
         private readonly List<Creature> scratch = new List<Creature>();
 
-        public void Play(Creature creature, float time)
+        /// <summary>At the cutting hit's start: the cry waits for the end of that hit.</summary>
+        public void Queue(Creature creature, float time)
         {
-            var speak = creature.brain != null && creature.brain.instance != null
-                ? creature.brain.instance.GetModule<BrainModuleSpeak>(autoAddModuleIfMissing: false)
-                : null;
-            if (speak == null)
+            if (CollapseVoiceRules.CryActionFor(CryMoment.CutStart, queued.Contains(creature), creature.isKilled) != CryAction.Queue)
             {
-                ModLog.Verbose("COLLAPSE CRY | " + GameAdapters.Label(creature) + " | no voice");
                 return;
             }
-            var line = CollapseVoiceRules.CryFor(creature.brain.isMuffled);
-            if (ModOptions.DebugLogging)
+            queued.Add(creature);
+            var speak = Speak(creature);
+            if (speak != null && ModOptions.DebugLogging)
             {
+                // From the cut on, so the log also shows what the game asks for in that hit.
                 StartWatch(creature, speak, time);
             }
-            speak.Play(line.DialogId, line.AbnormalNoise, line.CheckMuffled);
-            ModLog.Verbose("COLLAPSE CRY | " + GameAdapters.Label(creature) + " | dialog=" + line.DialogId);
+        }
+
+        /// <summary>At the end of any hit (onCreatureHit OnEnd): a queued cry is asked for now.</summary>
+        public void OnHitEnd(Creature creature)
+        {
+            Act(creature, CryMoment.HitEnd, "hit end");
         }
 
         public void Update(float time)
         {
+            if (queued.Count > 0)
+            {
+                scratch.Clear();
+                scratch.AddRange(queued);
+                foreach (var creature in scratch)
+                {
+                    Act(creature, CryMoment.Frame, "frame, the hit's end did not come");
+                }
+            }
             if (watches.Count == 0)
             {
                 return;
@@ -71,6 +86,7 @@ namespace AchillesTendon
 
         public void Clear()
         {
+            queued.Clear();
             scratch.Clear();
             scratch.AddRange(watches.Keys);
             foreach (var creature in scratch)
@@ -78,6 +94,48 @@ namespace AchillesTendon
                 StopWatch(creature);
             }
             watches.Clear();
+        }
+
+        private void Act(Creature creature, CryMoment moment, string via)
+        {
+            if (creature == null)
+            {
+                // Destroyed while its cry waited.
+                queued.Remove(creature);
+                return;
+            }
+            var action = CollapseVoiceRules.CryActionFor(moment, queued.Contains(creature), creature.isKilled);
+            if (action == CryAction.None)
+            {
+                return;
+            }
+            queued.Remove(creature);
+            if (action == CryAction.Drop)
+            {
+                ModLog.Verbose("COLLAPSE CRY | " + GameAdapters.Label(creature) + " | dropped, killed (the game's own death sound plays)");
+                return;
+            }
+            Play(creature, via);
+        }
+
+        private static BrainModuleSpeak Speak(Creature creature)
+        {
+            return creature.brain != null && creature.brain.instance != null
+                ? creature.brain.instance.GetModule<BrainModuleSpeak>(autoAddModuleIfMissing: false)
+                : null;
+        }
+
+        private static void Play(Creature creature, string via)
+        {
+            var speak = Speak(creature);
+            if (speak == null)
+            {
+                ModLog.Verbose("COLLAPSE CRY | " + GameAdapters.Label(creature) + " | no voice");
+                return;
+            }
+            var line = CollapseVoiceRules.CryFor(creature.brain.isMuffled);
+            speak.Play(line.DialogId, line.AbnormalNoise, line.CheckMuffled);
+            ModLog.Verbose("COLLAPSE CRY | " + GameAdapters.Label(creature) + " | dialog=" + line.DialogId + " | at the " + via);
         }
 
         private void StartWatch(Creature creature, BrainModuleSpeak speak, float time)

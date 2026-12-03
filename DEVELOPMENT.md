@@ -23,7 +23,7 @@ Everything about how the mod is built and tested: build state, versions, the gam
 | Manifest `GameVersion` | `1.0.0.0` | SDK `minModVersion: 1.0.0.0`; `ModManager` requires an exact match |
 | Target framework | .NET Framework 4.7.2 | all installed code mods target it (DLL metadata) |
 
-**API reference used:** the game's own `ThunderRoad.dll` (1.3.2; for v0.8.22 1.4.0), decompiled locally with ILSpy 9.1. That is the code that runs, so it beats any doc. The decompiled source is not part of this repo.
+**API reference used:** the game's own `ThunderRoad.dll` (1.3.2; since v0.8.22 1.4.0), decompiled locally with ILSpy 9.1. That is the code that runs, so it beats any doc. The decompiled source is not part of this repo.
 
 ## API check: verified vs. assumed
 
@@ -343,3 +343,51 @@ Unit tests: the new tests against v0.8.21's code do not compile (`StaggerStep`, 
 Regression (all `harness/*.txt`, run 20261203-164024): 16 of 18 pass. `smoke` was stale since v0.8.20 (it expected 38 options, v0.8.21 loads 40; `Crawl Animation` was missing); brought up to the 41 options of v0.8.22, it passes (run 20261203-165220). `step4-d-collapse-cry` fails the same way on v0.8.21 (run in a worktree of be5d5f4, same afternoon): the death cry is asked for (`COLLAPSE CRY | dialog=death`), but no `VOICE | dialog=death` line follows, only the game's own `dialog=hit` grunt 10 ms later. Not caused by this change; most likely the game's update to 1.4.0 (the last full run, 2026-11-30, was on 1.3.2). Not looked into yet.
 
 Not covered: the headset look. No probe starts the parry recoil, the game's Intimidation cower or DMCS Charge Stagger (`ForceStaggerBehaviour`); they go through the same code. Found while reading, unchanged since v0.8.21 and not guarded: a stunned crawler (the player's Discombobulate skill) gets the stun clip from the stagger coroutine (`stunAnimationID`, `Creature.PlayAnimation`, full body), so it would most likely rise. The stagger's own recoil (`DynamicSpeedMultiplier` -0.5 for 0.2 s on a running dynamic clip, such as a ground swing or the kneeler's fall) now runs as in the game; not measured on its own.
+
+## v0.8.23: the collapse cry plays again, stunned crawlers stay down (2026-12-03)
+
+### Collapse cry on game 1.4.0
+
+Cause, read in ThunderRoad 1.4.0 and matching the failing runs: `BrainModuleSpeak.Play` no longer plays at once. It starts `SpeakCoroutine`, which first loads the dialog (`dialog.LazyLoadContainer`), and the next `Play` on the same voice stops that coroutine. Achilles asked for the cry at the cutting hit's start (`onCreatureHit` OnStart). At the end of the same hit the game asks for its own pain sound (`BrainModuleSpeak.OnDamageEvent`, `hit`; it skips that only while a sound plays, and the cry was still loading), and that stopped the cry. In 1.3.2 `Play` played at once, so the game found the voice busy and skipped its pain sound.
+
+Fix (`CollapseVoiceRules.CryActionFor`, `CollapseCry`): the cry is decided at the cut and asked for at the end of the same hit (`onCreatureHit` OnEnd, which `Creature.Damage` raises right after the voice's own damage event). Its `Play` is now the later one and stops the game's pain sound, which is still loading itself. When the hit's end does not come (a hit that kills inside `Creature.Damage`, or one the game drops early), the next ScriptUpdate asks for the cry, or drops it if the NPC died: the game plays its own death sound then.
+
+| `step4-d-collapse-cry`, case 1 | v0.8.22 (red, run 20261203-164024) | v0.8.23 (green, run 20261203-193019) |
+|---|---|---|
+| Log after the cut | `COLLAPSE CRY \| dialog=death`, 10 ms later `VOICE \| dialog=hit \| Success`, no `dialog=death` line | `COLLAPSE CRY \| dialog=death \| at the hit end`, 8 ms later `VOICE \| dialog=death \| Success \| clip=voice_male_grunt_pain_16 (0.62 s)`, no `hit` before the first scream |
+| Scenario | FAIL at `expect-log \| dialog=death \| Success` | PASS, all three cases |
+
+### Stunned crawlers (the player's Discombobulate skill)
+
+The skill stuns an NPC hit on the head with a blunt weapon (`SkillDiscombobulate.CreatureHit`, at the hit's start). `StunCreature` switches its brain off for 6 s (`BrainToggle`: `Brain.isUnconscious`, no behaviour tree, eyes shut, `moveDirection` zero every frame). The stagger the same hit starts plays the stun's clips 0.2 s after the hit (`BrainModuleHitReaction.StaggerCoroutine`, `stunAnimationID` = `HumanStun`: start, loop and end clip, full body, standing) and then waits while `IsBusy`, so a stunned NPC stays staggered until its stun clip ends. A stun without a hit plays the clips from `StunCreature`. At the wake-up `EndStun` stops them plainly, so the end clip plays, and switches the brain back on after 75 % of the end clip.
+
+Fix (`CrippleController.GuardReactions`, `CrawlReactionGuard.ClipStopFor`, the cower's guard):
+- When the stun's clips are set as the playing three-clip animation (`isPlayingDynamicAnimation`, `DynamicLoop3`, and the loop clip is one of the hit reaction's `stunAnimationID` clips), they are stopped before the animator plays them (`Creature.StopAnimation`), or cut when one already plays (`interrupt: true`). The stun itself runs on: brain off, eyes shut, the skill's wake-up timer.
+- The stagger is held while the crawler's brain is off (`StaggerStepFor`, `brainOff`), as the game's stagger waits for the stun clip; `IsBusy` is cleared when the brain is back. `Brain.isUnconscious` is set only by `SkillDiscombobulate.BrainToggle` in 1.4.0. The first build ended the hold after Crawler Stagger Time: the stagger was over at 0.8 s, DMCS's Disarm Requires Stagger refused a stunned crawler after that (`no disarm on HumanMale0: NotStaggered`, run 20261203-194225), and the coroutine's `UpdateStunStart` restarted the stun's 6 s (brain back after 7.95 s instead of 7.1 s, run 20261203-192842).
+- A stunned crawler does not swing (`GroundFightInput.IsUnconscious`); its voice refuses anyway while it is unconscious (`BrainModuleSpeak.Play`, `CantSpeak`).
+- Debug Logging: `STUN CLIP STOPPED`, `BRAIN OFF` and `BRAIN ON`, each with a pose window; FRAME lines show `dint=` (the animator's DynamicInterrupt trigger).
+
+Runs (BasHarness on Linux, game 1.4.0; animated hips = the animator's hips above the feet, highest value in the 1.5 s after the hit, `tools/crawler-reactions.py`):
+
+| `harness/probe/crawler-stun.txt` | v0.8.22 (red) | first v0.8.23 build | v0.8.23 |
+|---|---|---|---|
+| Runs | 20261203-192652 (sitting), 20261203-192751 (kneeler; the first run stops at its first FAIL) | 20261203-192842 | 20261203-194357 |
+| Sitting crawler: animated hips before -> highest | 0.155 -> 0.852 m, stands in `StunStart`/`StunLoop` | highest 0.307 m (its crawl pause pose) | 0.082 -> 0.306 m, no full-body clip |
+| Kneeler: animated hips before -> highest | 0.356 -> 0.852 m, stands | highest 0.409 m | 0.354 -> 0.406 m, no full-body clip |
+| Stagger | Full until the brain is back | None after 0.81 / 0.82 s | Full until the brain is back |
+| Brain back after the hit (log clock) | 7.13 / 7.15 s | 7.94 / 7.97 s (the stun restarted at 0.8 s) | 7.50 / 7.14 s |
+| After waking | - (not logged) | stays down | stays down (highest 0.216 / 0.400 m) |
+
+Films (`stun-sit-npc.mp4`, `stun-kneel-npc.mp4` in each run): in v0.8.22 both stand hunched through the whole stun and drop back down when they wake. In v0.8.23 the sitting crawler sinks onto its back and the kneeler slumps forward onto its hands; both come back into their pose when they wake.
+
+The sitting crawler's 7.50 s is the log clock. The game stalled for about 0.4 s near the stun's end (37 frames missing at 90 fps between 22.8 and 26.7 s on the log clock; the film repeats 10 frames), and the game caps a frame's time step at twice the physics step (`TimeManager`: `Time.maximumDeltaTime = Time.fixedDeltaTime * 2`), so the stun's timer fell about 0.37 s behind the clock. In frames it lasted as long as the others: 639 from `BRAIN OFF` to `BRAIN ON` (7.1 s at 90 fps; dmcs-stun-disarm 643).
+
+| `harness/compat/dmcs-stun-disarm.txt` (with DMCS) | first v0.8.23 build | v0.8.23 |
+|---|---|---|
+| Stagger 3 s into the stun | None: FAIL (run 20261203-194151) | Full |
+| DMCS hand hit (Disarm Requires Stagger) | `no disarm on HumanMale0: NotStaggered` (run 20261203-194225, the same scenario without the stagger check) | `disarmed HumanMale0 (RightHand): dropped SwordShortCommon` |
+| Brain back | - | 7.14 s after the hit, stagger None 9 ms later (run 20261203-194316) |
+
+Other runs: the full suite passed 18/18 on the first v0.8.23 build (run 20261203-193019). It was not rerun after the stagger hold; the hold changes only crawlers whose brain is off, which only the Discombobulate skill does, and no suite scenario uses it (derived). On v0.8.23: `dmcs-cower` PASS (run 20261203-194537); `crawler-reactions` failed once in case D, the standing NPC without a cut (its second torso hit came during its attack wind-up and did not stagger it; Achilles only logged `miss (NotLegPart)` for it), and passed on the rerun (run 20261203-194636).
+
+Not covered: a stun on a crawler lying knocked over (`StunCreature` makes a `Destabilized` NPC `Inert`, and the stagger refuses `Destabilized`, so no stun clip plays; whether the crawl's return waits for the wake-up is not checked), a stun on a lying-flat NPC, turning Achilles off during a stun, a scream during a stun (Achilles still asks for it, `SCREAM` 4.4 s into the stun in run 20261203-194357; the game refuses while the brain is off, read in `BrainModuleSpeak.Play`, not checked by a `VOICE` line), the headset look, and the sound itself (the harness has no ears; the evidence is the voice's own `Success` report).
