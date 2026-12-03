@@ -301,3 +301,15 @@ Built: Mod Menu "Crawl Animation" (off). Off: CrawlGaitRules.ShowsCrawl is false
 The same log confirms v0.8.19's pickup: PICKUP "2 pickup node(s) reach by IK while crawling", and the IK pickup's height writes (read 0.41 and 0.54 before the crawl's own write at 15:12:04.99 and 15:12:05.50) reached no traced frame. Nadi: picking up the sword works.
 
 Game update: Steam updated Blade & Sorcery to 1.4.0.261127001 on 2026-12-02 13:29 local. The engine facts in this file were read in 1.3.2; this build compiles against 1.4.0.
+
+## v0.8.21: Crawl Animation on by default again (2026-12-03)
+
+Nadi after the Windows headset run of 2026-12-03: crawl animations on by default again. CrawlGaitRules.DefaultCrawlAnimation = true (test CrawlAnimation_IsOnByDefault, red first). That run already had it on: the Windows Options.opt holds "Crawl Animation" index 1, and its Player.log shows GAIT crawling for sitters. A saved value wins over the default; the Linux install had none saved.
+
+Same run, Player.log 13:45-14:05 (v0.8.20, Debug Logging, DMCS v0.4.0-beta.2 and ThroatBalls loaded): "flackern zwischen steh und liege anims". Four crawlers showed the standing pose (FRAME/CRAWL POSE lines, animated hips 0.8-0.96 m with Height 0.20, Injured 1):
+- 13:54:14.955, HumanFemale #-238460, BACK TO CRAWL: player slashes the feet; animated hips 0.11 -> 0.81 in the frame of the hit.
+- 13:58:17.454, HumanMale #-293952, BACK TO CRAWL: hits with no attacker found (17.432-17.508); animated hips switch 0.10 <-> 0.96 frame by frame for 0.1 s, then stay 0.95 for 1 s; the body rises to 1.06 m and drops back at 18.45.
+- 14:04:33.500, HumanMale #-298980, kneeler crawling (not returning): player stabs the torso (5.8 and 10 pierce); animated hips 0.40 -> 0.84 in that frame, killed 8 frames later.
+- 13:57:27-34, HumanFemale #-233112: DMCS Disarm Strike made it cower (BrainModuleFear.Panic, 5 s) just before the cut; the HumanCower clip (dyn=True) played on through the knock-down and the return, the body rose to 0.83 m for about 6 s.
+
+Read in ThunderRoad 1.4.0 (decompiled): BrainModuleHitReaction.TryPush refuses a push only while Creature.state is Destabilized. A crawler is Alive (a standing ragdoll with forcePhysic), so every hit that does not kill starts StaggerCoroutine, which sets the animator's Hit trigger: a standing stagger clip. The game's own cancel is BrainModuleHitReaction.StopStagger (Ragdoll.StandUp and BrainModuleElectrocute call it). BrainModuleFear.Panic waits for a running get-up (waitFinishStand) and then plays the cower clip with Creature.PlayAnimation; StopPanic ends it. Derived, not tested: the hit -> stagger link for the first three cases rests on timing (same or next frame) and the code; which animator layer plays the stagger was not read. Not fixed yet.

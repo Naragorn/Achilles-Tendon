@@ -61,8 +61,9 @@ namespace AchillesTendon.Logic
             return new CrawlGait { Speed = lastSpeed * scale, Strafe = lastStrafe * scale };
         }
 
-        /// <summary>Crawl Animation, off since v0.8.20 (Nadi 2026-12-02: the crawl looked like swimming on the ground).</summary>
-        public const bool DefaultCrawlAnimation = false;
+        /// <summary>Crawl Animation: off in v0.8.20 (Nadi 2026-12-02: the crawl looked like swimming on the ground), on again
+        /// since v0.8.21 (Nadi 2026-12-03, after the Windows headset run).</summary>
+        public const bool DefaultCrawlAnimation = true;
 
         /// <summary>
         /// Whether the animator shows its Crawling clip. Off: a moving NPC keeps its resting pose (kneeling upright, or

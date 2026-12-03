@@ -121,9 +121,9 @@ namespace AchillesTendon.Tests
         }
 
         [Fact]
-        public void CrawlAnimation_IsOffByDefault()
+        public void CrawlAnimation_IsOnByDefault()
         {
-            Assert.False(CrawlGaitRules.DefaultCrawlAnimation);
+            Assert.True(CrawlGaitRules.DefaultCrawlAnimation);
         }
     }
 }
