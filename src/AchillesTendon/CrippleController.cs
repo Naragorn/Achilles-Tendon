@@ -1199,7 +1199,92 @@ namespace AchillesTendon
                 ModLog.Verbose("STUN CLIP STOPPED | " + GameAdapters.Label(creature) + " | " + stunStop + " | via " + via + " | " + busy
                     + " | " + StunState(creature));
             }
+            GuardLeftoverClip(creature, animator, via);
             TraceBrain(creature, via);
+        }
+
+        private readonly List<UnityEngine.AnimatorClipInfo> clipInfos = new List<UnityEngine.AnimatorClipInfo>();
+
+        // A standing full-body clip whose owner's flags are already down (CrawlReactionGuard.CutsLeftoverClip): Throat Balls'
+        // stun loop after its reaction ended, the cower's end clip after the cutting hit's own StopPanic. Cut with what
+        // Creature.StopAnimation(interrupt: true) does on the FullBody layer, written to the animator directly when the game
+        // has already dropped isPlayingDynamicAnimation (StopAnimation then does nothing). Read without allocating: the
+        // clip counts first, the lists only while a clip is on the layer.
+        private void GuardLeftoverClip(Creature creature, UnityEngine.Animator animator, string via)
+        {
+            var layer = animator.GetLayerIndex(FullBodyLayer);
+            if (layer < 0 || !animator.isActiveAndEnabled)
+            {
+                return;
+            }
+            var hasCurrent = animator.GetCurrentAnimatorClipInfoCount(layer) > 0;
+            var hasNext = animator.GetNextAnimatorClipInfoCount(layer) > 0;
+            if (!hasCurrent && !hasNext)
+            {
+                return;
+            }
+            UnityEngine.AnimationClip current = null;
+            UnityEngine.AnimationClip next = null;
+            var dynamicCurrent = hasCurrent && DynamicClipOn(creature, animator, layer, nextClip: false, out current);
+            var dynamicNext = hasNext && DynamicClipOn(creature, animator, layer, nextClip: true, out next);
+            var cuts = CrawlReactionGuard.CutsLeftoverClip(falls.ContainsKey(creature), dynamicCurrent, dynamicNext,
+                animator.IsInTransition(layer), animator.GetBool(Creature.hashDynamicInterrupt));
+            if (!cuts)
+            {
+                return;
+            }
+            var wasPlaying = creature.isPlayingDynamicAnimation;
+            if (wasPlaying)
+            {
+                creature.StopAnimation(interrupt: true);
+            }
+            else
+            {
+                animator.SetTrigger(Creature.hashDynamicInterrupt);
+                animator.SetBool(Creature.hashDynamicLoop, false);
+                animator.SetBool(Creature.hashDynamicLoop3, false);
+                animator.SetFloat(Creature.hashDynamicSpeedMultiplier, 1f);
+            }
+            var busy = ClearBusyLeftBehind(creature);
+            trace.Watch(creature, "LEFTOVER CLIP STOPPED", 2f);
+            ModLog.Verbose("LEFTOVER CLIP STOPPED | " + GameAdapters.Label(creature) + " | "
+                + (dynamicCurrent ? current.name : "-") + (dynamicNext ? " -> " + next.name : string.Empty)
+                + " | dynamic clip flag " + wasPlaying + " | via " + via + " | " + busy);
+        }
+
+        // The layer's current (or next) clip is one of the creature's dynamic clips: the override slots Creature.PlayAnimation
+        // fills (start A/B, loop, loop add, end), which hold the clips of whatever played last.
+        private bool DynamicClipOn(Creature creature, UnityEngine.Animator animator, int layer, bool nextClip, out UnityEngine.AnimationClip clip)
+        {
+            clipInfos.Clear();
+            if (nextClip)
+            {
+                animator.GetNextAnimatorClipInfo(layer, clipInfos);
+            }
+            else
+            {
+                animator.GetCurrentAnimatorClipInfo(layer, clipInfos);
+            }
+            foreach (var info in clipInfos)
+            {
+                if (info.clip != null && IsDynamicClip(creature, info.clip))
+                {
+                    clip = info.clip;
+                    return true;
+                }
+            }
+            clip = null;
+            return false;
+        }
+
+        private static bool IsDynamicClip(Creature creature, UnityEngine.AnimationClip clip)
+        {
+            var slots = Creature.clipIndex;
+            return clip == creature.GetOverrideClip(slots.dynamicStartClipA)
+                || clip == creature.GetOverrideClip(slots.dynamicStartClipB)
+                || clip == creature.GetOverrideClip(slots.dynamicLoopClip)
+                || clip == creature.GetOverrideClip(slots.dynamicLoopAddClip)
+                || clip == creature.GetOverrideClip(slots.dynamicEndClip);
         }
 
         // A start, loop and end clip play through Creature.PlayAnimation (it sets DynamicLoop3; the stun's AnimationData has

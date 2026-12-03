@@ -4,7 +4,7 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Work in progress (v0.8.23).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
+> **Work in progress (v0.8.24).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
 
 ## What it does
 
@@ -109,12 +109,13 @@ With **DMCS** (Dark Messiah Combat Systems) installed, this mod fills DMCS's Adr
 - **Heel cut:** 20 points, also when the cut kills at once. A second cut on the same enemy gives nothing.
 - **Killing a crippled enemy:** 35 points, with any hit: weapon, thrown blade, spell, fist or kick.
 
-DMCS's disarm works on crawlers the same way as on standing enemies. A disarmed crawler doesn't cower, since cowering would stand it up.
+DMCS's disarm works on crawlers the same way as on standing enemies. A disarmed crawler doesn't cower, since cowering would stand it up. Cutting the heel of an enemy who is cowering takes him straight down.
 
 Bleeding out gives nothing. For scale: in DMCS a normal hit gives 5 and a full meter is 100. If you switched on DMCS's *Adrenaline Needs Skill*, the meter only fills once you own that skill. Without DMCS nothing happens, and load order doesn't matter.
 
 ## Compatibility
 
+- **Throat Balls:** cut the heel of an enemy who is still choking from a throat punch, and he goes down and crawls like any other.
 - **Realistic Deaths** (pineapple54) also makes enemies crawl and bleed. Both on the same enemy will most likely double the bleeding and fight over the body. Not tested.
 
 ## Background: two myths, one weak spot

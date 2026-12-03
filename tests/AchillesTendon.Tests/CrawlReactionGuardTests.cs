@@ -76,5 +76,31 @@ namespace AchillesTendon.Tests
         {
             Assert.Equal(clears, CrawlReactionGuard.ClearsBusy(busy, busyStatesRunning, playingDynamicAnimation, staggerHeld));
         }
+
+        // Windows headset run 2026-12-03 20:27-20:54 (v0.8.23, Player.log; the player: on the ground with a sword it still
+        // flickers between lying and trying to stand). A standing full-body clip went on playing on crawlers after its owner's
+        // flags were gone, so the cower and stun guards, which ask those flags, never saw it:
+        // - HumanMale #-409936, sword in hand, cut 20:30:50.572 right after Throat Balls' throat stun ended: the FullBody layer
+        //   looped StunLoop with isPlayingDynamicAnimation False and no interrupt pending, hips 0.73-0.80 m (standing) in
+        //   every CRAWL POSE line until he was killed 15.4 s later; Creature.StopAnimation skips a clip once that flag is down.
+        // - HumanMale #-407422 (20:29:58.946) and HumanFemale #-346342 (20:32:40.452), cut while DMCS's cower ran: the cutting
+        //   hit itself ends the panic (BrainModuleFear.CreatureHit -> StopPanic, a plain stop), isCowering is False, and the
+        //   standing CowerEnd clip played for 2.0 s (hips up to 0.97 m).
+        // Such a clip (one of the creature's dynamic override clips on the FullBody layer) is cut with the animator's own
+        // interrupt, once, unless the kneeler's own fall plays or the layer is already leaving it.
+        [Theory]
+        [InlineData(false, false, false, false, false, false)] // nothing on the FullBody layer: most frames
+        [InlineData(false, true, false, false, false, true)] // a leftover loop (StunLoop, dyn False) plays on: cut it
+        [InlineData(false, true, true, true, false, true)] // heading into the next clip (CowerLoop -> CowerEnd): cut it
+        [InlineData(false, false, true, true, false, true)] // fading in from nothing: cut it
+        [InlineData(false, true, false, true, false, false)] // fading out to nothing: the layer is leaving it already
+        [InlineData(false, true, false, false, true, false)] // its interrupt waits for the animator: once is enough
+        [InlineData(false, true, true, true, true, false)]
+        [InlineData(true, true, false, false, false, false)] // the kneeler's own fall forward plays: Achilles' clip
+        [InlineData(true, false, true, true, false, false)]
+        public void A_leftover_standing_clip_on_a_crawler_is_cut_once(bool ownFall, bool dynamicClipCurrent, bool dynamicClipNext, bool inTransition, bool interruptPending, bool cuts)
+        {
+            Assert.Equal(cuts, CrawlReactionGuard.CutsLeftoverClip(ownFall, dynamicClipCurrent, dynamicClipNext, inTransition, interruptPending));
+        }
     }
 }

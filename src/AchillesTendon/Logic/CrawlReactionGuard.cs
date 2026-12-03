@@ -118,5 +118,32 @@ namespace AchillesTendon.Logic
         /// </summary>
         public static bool ClearsBusy(bool busy, int busyStatesRunning, bool playingDynamicAnimation, bool staggerHeld) =>
             busy && busyStatesRunning == 0 && !playingDynamicAnimation && !staggerHeld;
+
+        /// <summary>
+        /// A standing full-body clip left over on a crawler: one of the creature's dynamic clips (Creature.PlayAnimation's
+        /// override slots) on the animator's FullBody layer while its owner's flags are already down, so the cower and stun
+        /// checks above never see it. Windows run 2026-12-03: Throat Balls' stun loop played on for 15 s after its reaction
+        /// ended (isPlayingDynamicAnimation False, and Creature.StopAnimation skips a clip once that flag is down), and the
+        /// cutting hit's own StopPanic let the cower's standing end clip play for 2 s (isCowering False). It is cut with the
+        /// animator's interrupt once: not while the kneeler's own fall plays, not while an interrupt already waits for the
+        /// animator, and not while the layer fades out of the clip to nothing.
+        /// </summary>
+        /// <param name="ownFall">The kneeler's fall forward (CrippleController.FallForward) owns the layer.</param>
+        /// <param name="dynamicClipCurrent">The layer's current clip is one of the creature's dynamic clips.</param>
+        /// <param name="dynamicClipNext">The layer fades into one of them.</param>
+        /// <param name="inTransition">The layer is in a transition.</param>
+        /// <param name="interruptPending">The animator's DynamicInterrupt trigger is set and not yet taken.</param>
+        public static bool CutsLeftoverClip(bool ownFall, bool dynamicClipCurrent, bool dynamicClipNext, bool inTransition, bool interruptPending)
+        {
+            if (ownFall || interruptPending)
+            {
+                return false;
+            }
+            if (dynamicClipNext)
+            {
+                return true;
+            }
+            return dynamicClipCurrent && !inTransition;
+        }
     }
 }

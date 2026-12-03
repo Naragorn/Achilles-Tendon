@@ -1,0 +1,66 @@
+# DMCS compat (v0.8.24): a heel cut on an NPC that cowers after DMCS disarmed it. The cutting hit itself ends the panic
+# (BrainModuleFear.CreatureHit -> StopPanic, a plain Creature.StopAnimation), so isCowering is already False when
+# Achilles' guard looks, and the cower's standing end clip (CowerEnd) played on. Windows headset run 2026-12-03,
+# Player.log: HumanMale #-407422 cut at 20:29:58.946 and HumanFemale #-346342 at 20:32:40.452, both cowering after a
+# DMCS twist disarm; FRAME lines fb=CowerLoop->CowerEnd, animated hips 0.70 -> 0.97 m for 2.0 s, then down.
+# Since v0.8.24 a leftover dynamic clip on a crawler's FullBody layer is cut (LEFTOVER CLIP STOPPED).
+# Needs DMCS loaded too:
+#   DMCS_MOD=../DMCS/src/DMCS/bin/Release/net472 tools/harness.sh harness/compat/dmcs-cut-while-cowering.txt
+# Red: v0.8.23 (no LEFTOVER CLIP STOPPED line; tools/crawler-reactions.py shows the hips at about 0.9 m for 2 s after the
+# cut). Green: the line, and the hips under 0.45 m from 0.3 s after the cut on.
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Disarm Requires Stagger" true
+set-option DMCS "Body Hit Drop" false
+set-option DMCS "Disarmed Shock Chance" 0
+set-option DMCS "Disarmed Back Off Chance" 0
+set-option DMCS "Disarmed Cower Chance" 100
+set-option DMCS "Disarmed Cower Time" 5
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "DMCS Adrenaline" false
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# Standing NPC: stagger, disarm, it cowers; 1.5 s into the cower its heel is cut.
+spawn-npc HumanMale distance=1.6 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+wait 0.3
+hit-npc RightHand
+expect-log [DMCS][Disarm Strike] disarmed
+await-log 3 cowers now
+wait 1.5
+record-start cut-cowering fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+await-log 1 LEFTOVER CLIP STOPPED | HumanMale
+wait 2.5
+record-stop
+expect-no-log Exception
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+press DMCS "Reset To Defaults"
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+set-option AchillesTendon "DMCS Adrenaline" true
+quit

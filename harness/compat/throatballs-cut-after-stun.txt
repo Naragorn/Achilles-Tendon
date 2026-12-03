@@ -1,0 +1,79 @@
+# Throat Balls compat (v0.8.24): a heel cut on an NPC that Throat Balls' throat punch just stunned.
+# Windows headset run 2026-12-03, Player.log: HumanMale #-409936, sword in hand, throat stun at 20:30:48.442; a slash on
+# the lower leg at 20:30:50.560 ended it ("Throat end (hit again)"), the next contact cut the heel (20:30:50.572,
+# COLLAPSE). Throat Balls' stun loop went on playing on the FullBody layer (FRAME fb=StunLoop, dyn=False, dint=False):
+# the crippled NPC stood hunched (hips 0.73-0.80 m in every CRAWL POSE line) for 15.4 s until he was killed, swinging
+# his sword from the upper body. Creature.StopAnimation skips a clip once the game has dropped isPlayingDynamicAnimation,
+# so Throat Balls' stop did not reach it, and Achilles' stun guard asked that flag too.
+# Since v0.8.24 a leftover dynamic clip on a crawler's FullBody layer is cut (LEFTOVER CLIP STOPPED).
+# Needs Throat Balls loaded too (tools/harness.sh loads only DMCS beside Achilles), from Git Bash or Linux:
+#   dotnet build src/AchillesTendon/AchillesTendon.csproj -c Release "-p:BasDir=$BAS_GAME_DIR"
+#   python ../BasHarness/runner/bas_harness.py --mod dist/AchillesTendon --mod ../ThroatBallsBAS/dist/ThroatBalls \
+#     --artifacts artifacts/harness --fresh-prefix harness/compat/throatballs-cut-after-stun.txt
+# Then tools/crawler-reactions.py on the run's Player.log. Whether the game drops the flag before the leg hit in a
+# given run is not under the scenario's control (derived: Creature.UpdateDynamicAnimation clears it when IsBusy goes
+# false while the stun loop runs). Green either way: no FRAME line after the cut with fb=StunLoop and animated hips
+# above 0.45 m later than 0.3 s after the cut; when the leftover loop occurs, the LEFTOVER CLIP STOPPED line.
+wait-level
+frame-rate 90
+set-option ThroatBalls "Throat Balls Enabled" true
+set-option ThroatBalls "Debug Logging" true
+set-option ThroatBalls "Throat Reaction Chance" 1
+set-option ThroatBalls "Groin Knockdown Chance" 0
+set-option ThroatBalls "Next Hit Ends Reaction" "Always"
+set-option ThroatBalls "Grace Period" 0
+set-option ThroatBalls "Throat Duration" 4
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "DMCS Adrenaline" false
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Ground Attack Chance" 1
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 0
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# Both NPCs stand side-on (facing=90): Throat Balls takes a throat punch up to 100 degrees from the front, Achilles a heel
+# cut up to 110 degrees from behind.
+# A. Stunned, then the stun ended by a slash on the leg (here the thigh, outside the heel zone), then the heel cut
+#    (the order of the run).
+spawn-npc HumanMale distance=1.5 angle=60 facing=90 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc Neck at=0,0.05,0.05 type=Blunt velocity=5
+expect-log | Throat start
+wait 2.0
+record-start cut-after-stun fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+hit-npc LeftLeg section=Upper type=Slash by=held item=SwordShortCommon
+expect-log | Throat end (hit again)
+hit-npc LeftFoot type=Slash by=held item=SwordShortCommon
+expect-log [AchillesTendon] COLLAPSE
+wait 3.0
+record-stop
+expect-no-log Exception
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# B. The heel cut itself ends the stun (the order of the run at 20:47:32, which already stayed down in v0.8.23).
+spawn-npc HumanMale distance=1.5 angle=-60 facing=90 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc Neck at=0,0.05,0.05 type=Blunt velocity=5
+expect-log | Throat start
+wait 2.0
+record-start cut-ends-stun fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+hit-npc LeftFoot type=Slash by=held item=SwordShortCommon
+expect-log [AchillesTendon] COLLAPSE
+expect-log | Throat end (hit again)
+wait 3.0
+record-stop
+expect-no-log Exception
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+quit
