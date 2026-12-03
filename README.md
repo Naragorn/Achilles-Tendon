@@ -4,13 +4,13 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Work in progress (v0.8.21).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
+> **Work in progress (v0.8.22).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
 
 ## What it does
 
 - **The cut.** Slash or stab the back of an enemy's heel, from behind or the side. A mace, a fist or a kick don't count, and neither do hits from the front. A blade counts with any part of its edge, however the game scores the contact. Held weapons, thrown blades and spells all work.
 - **Instant death.** Half of all cuts kill on the spot. The enemy drops with the game's own death animation, and it counts as your kill.
-- **Down for good.** The survivors cry out with their death sound as they go down and never stand up again. Each one rolls its own pose: most sit down and crawl on their back (half of them clutching their chest), some (30 %) fall to their knees and fight on kneeling, and a few (5 %) fall flat and lie still.
+- **Down for good.** The survivors cry out with their death sound as they go down and never stand up again, not even for a moment when you hit them. A hit still staggers them: they stop for a moment, as a standing enemy would. Each one rolls its own pose: most sit down and crawl on their back (half of them clutching their chest), some (30 %) fall to their knees and fight on kneeling, and a few (5 %) fall flat and lie still.
 - **Slow to turn.** Crawling and kneeling enemies turn toward you at a quarter of the normal speed, so you can circle them.
 - **Still dangerous.** They scream and crawl after you, and most of them (75 %) swing at you when you get close. The rest only crawl and scream. You can't tell which is which.
 - **Bleeding out.** Blood drips from the cut heel, heavier toward the end. They crawl slower, scream less, start gasping and die after 45 seconds. You can finish them sooner as usual.
@@ -23,7 +23,7 @@ All numbers are defaults. You can change them in the Mod Menu.
 
 ## Install
 
-You need Blade & Sorcery 1.3.2 (PC). Copy the `AchillesTendon` folder into `BladeAndSorcery_Data/StreamingAssets/Mods/` in the game folder and start the game. The options are on the mod's page in the Mod Menu.
+You need Blade & Sorcery 1.4 (PC). Copy the `AchillesTendon` folder into `BladeAndSorcery_Data/StreamingAssets/Mods/` in the game folder and start the game. The options are on the mod's page in the Mod Menu.
 
 After an update, press the reset button on the mod's page. The game saves each option as a position on its slider, so a changed range can shift a saved value.
 
@@ -88,6 +88,7 @@ Fine-tuning most players never need. The defaults are what the mod was tested wi
 | Sit Down Delay | 1.5 s | 0-5 s | How long a crawler stays in its crawl pose after it stops, before it sits down. |
 | Leg Strength | x4 | x1-x10 | How firmly the legs follow the crawl animation. |
 | Crawl Turn Speed | 25 % | 10-100 % | How fast crawlers and kneelers turn toward you. 100 % = the game's normal speed. |
+| Crawler Stagger Time | 0.8 s | 0-2 s | How long a hit staggers a crawler. It stops but stays down. 0.8 s is about as long as the game's own stagger. |
 | Blood Pulse Interval | 2 s | 0.5-10 s | Time between drips. |
 | Weakest Crawl Speed | 25 % | 5-100 % | Crawl speed at the moment of death, as a share of Crawl Speed. |
 | Scream Slowdown | x3 | x1-x5 | How much longer the pauses between screams get by the end. |
@@ -107,6 +108,8 @@ With **DMCS** (Dark Messiah Combat Systems) installed, this mod fills DMCS's Adr
 
 - **Heel cut:** 20 points, also when the cut kills at once. A second cut on the same enemy gives nothing.
 - **Killing a crippled enemy:** 35 points, with any hit: weapon, thrown blade, spell, fist or kick.
+
+DMCS's disarm works on crawlers the same way as on standing enemies. A disarmed crawler doesn't cower, since cowering would stand it up.
 
 Bleeding out gives nothing. For scale: in DMCS a normal hit gives 5 and a full meter is 100. If you switched on DMCS's *Adrenaline Needs Skill*, the meter only fills once you own that skill. Without DMCS nothing happens, and load order doesn't matter.
 

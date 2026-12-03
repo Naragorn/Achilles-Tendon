@@ -113,6 +113,7 @@ namespace AchillesTendon.Tests
         [InlineData("tooSoon")]
         [InlineData("featureOff")]
         [InlineData("notDown")]
+        [InlineData("staggered")]
         public void No_clip_search_when_no_swing_would_be_due(string blocker)
         {
             var input = Ready();
@@ -127,9 +128,25 @@ namespace AchillesTendon.Tests
                 case "tooSoon": input.SinceLastAttack = 1f; break;
                 case "featureOff": input.FeatureOn = false; break;
                 case "notDown": input.IsDown = false; break;
+                case "staggered": input.IsStaggered = true; break;
             }
 
             Assert.False(GroundFightRules.Decide(input).LookForClips);
+        }
+
+        // v0.8.22: a hit staggers a crawler without the game's standing clip (CrawlReactionGuard), for Crawler Stagger
+        // Time. A staggered NPC does not attack (the game's melee waits while Brain.currentStagger is set); the crawler's
+        // ground swing waits the same way. Its scream does not.
+        [Fact]
+        public void No_attack_while_staggered_but_it_still_screams()
+        {
+            var input = Ready();
+            input.IsStaggered = true;
+
+            var d = GroundFightRules.Decide(input);
+
+            Assert.False(d.Attack);
+            Assert.True(d.Scream);
         }
 
         [Fact]

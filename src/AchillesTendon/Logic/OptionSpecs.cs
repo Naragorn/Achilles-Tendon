@@ -141,6 +141,12 @@ namespace AchillesTendon.Logic
         public static readonly FloatOptionSpec CrawlTurnSpeed =
             new FloatOptionSpec("Crawl Turn Speed", 0.1f, 1f, 0.05f, 0.25f, OptionUnit.Percent);
 
+        // How long a hit staggers a crawler. Only the game's standing stagger clip is taken away; the stagger itself runs
+        // this long (the crawler pauses and counts as staggered), so DMCS's Disarm Requires Stagger still works on it.
+        // Default: about the game's own stagger on a standing NPC (BasHarness, harness/probe/crawler-reactions.txt D).
+        public static readonly FloatOptionSpec CrawlerStaggerTime =
+            new FloatOptionSpec("Crawler Stagger Time", 0f, 2f, 0.1f, 0.8f, OptionUnit.Seconds);
+
         public static readonly FloatOptionSpec BleedOutDuration =
             new FloatOptionSpec("Bleed-Out Duration", 10f, 180f, 5f, 45f, OptionUnit.Seconds);
 
@@ -195,6 +201,7 @@ namespace AchillesTendon.Logic
             SitDownDelay,
             LegStrength,
             CrawlTurnSpeed,
+            CrawlerStaggerTime,
             BleedOutDuration,
             BleedPulseInterval,
             WeakestCrawlSpeed,

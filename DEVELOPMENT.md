@@ -17,13 +17,13 @@ Everything about how the mod is built and tested: build state, versions, the gam
 
 | What | Version | Source |
 |---|---|---|
-| Game (installed, Steam) | **1.3.2.261012003**, Steam build 25901209, DLLs dated 2026-10-14 | `Player.log`: `Game version: 1.3.2.261012003`; `appmanifest_629730.acf` |
+| Game (installed, Steam) | **1.4.0.261127001** (since v0.8.22; before: 1.3.2.261012003, Steam build 25901209) | `Player.log`: `Game version: 1.4.0.261127001` (run 20261203-163900) |
 | Official SDK | **1.3.0** (README), game settings asset says 1.3.1.1; latest commit 2026-11-06 | `dev.azure.com/Warpfrog/BasSDK` (README, `Assets/SDK/Config/ThunderRoad/GameSettings/BladeAndSorcery.asset`). The GitHub repo `KospY/BasSDK` is frozen at 1.1.0 and points to Azure DevOps. |
 | Unity | 2021.3.38f1 | `Player.log` and SDK `ProjectSettings/ProjectVersion.txt` agree |
 | Manifest `GameVersion` | `1.0.0.0` | SDK `minModVersion: 1.0.0.0`; `ModManager` requires an exact match |
 | Target framework | .NET Framework 4.7.2 | all installed code mods target it (DLL metadata) |
 
-**API reference used:** the game's own `ThunderRoad.dll` (1.3.2), decompiled locally with ILSpy 9.1. That is the code that runs, so it beats any doc. The decompiled source is not part of this repo.
+**API reference used:** the game's own `ThunderRoad.dll` (1.3.2; for v0.8.22 1.4.0), decompiled locally with ILSpy 9.1. That is the code that runs, so it beats any doc. The decompiled source is not part of this repo.
 
 ## API check: verified vs. assumed
 
@@ -312,4 +312,34 @@ Same run, Player.log 13:45-14:05 (v0.8.20, Debug Logging, DMCS v0.4.0-beta.2 and
 - 14:04:33.500, HumanMale #-298980, kneeler crawling (not returning): player stabs the torso (5.8 and 10 pierce); animated hips 0.40 -> 0.84 in that frame, killed 8 frames later.
 - 13:57:27-34, HumanFemale #-233112: DMCS Disarm Strike made it cower (BrainModuleFear.Panic, 5 s) just before the cut; the HumanCower clip (dyn=True) played on through the knock-down and the return, the body rose to 0.83 m for about 6 s.
 
-Read in ThunderRoad 1.4.0 (decompiled): BrainModuleHitReaction.TryPush refuses a push only while Creature.state is Destabilized. A crawler is Alive (a standing ragdoll with forcePhysic), so every hit that does not kill starts StaggerCoroutine, which sets the animator's Hit trigger: a standing stagger clip. The game's own cancel is BrainModuleHitReaction.StopStagger (Ragdoll.StandUp and BrainModuleElectrocute call it). BrainModuleFear.Panic waits for a running get-up (waitFinishStand) and then plays the cower clip with Creature.PlayAnimation; StopPanic ends it. Derived, not tested: the hit -> stagger link for the first three cases rests on timing (same or next frame) and the code; which animator layer plays the stagger was not read. Not fixed yet.
+Read in ThunderRoad 1.4.0 (decompiled): BrainModuleHitReaction.TryPush refuses a push only while Creature.state is Destabilized. A crawler is Alive (a standing ragdoll with forcePhysic), so every hit that does not kill starts StaggerCoroutine, which sets the animator's Hit trigger: a standing stagger clip. The game's own cancel is BrainModuleHitReaction.StopStagger (Ragdoll.StandUp and BrainModuleElectrocute call it). BrainModuleFear.Panic waits for a running get-up (waitFinishStand) and then plays the cower clip with Creature.PlayAnimation; StopPanic ends it. Derived, not tested: the hit -> stagger link for the first three cases rests on timing (same or next frame) and the code; which animator layer plays the stagger was not read. Fixed in v0.8.22 (below).
+
+## v0.8.22: crawlers stay down when hit or made to cower (2026-12-03)
+
+Cause, from the v0.8.21 run above and ThunderRoad 1.4.0: every hit that does not kill starts the game's stagger on a crawler (`BrainModuleHitReaction.TryPush` refuses only `Destabilized`, and a crawler is `Alive`). Its `StaggerCoroutine` sets the animator's Hit trigger and `IsBusy` at once; the Hit trigger plays a standing full-body clip. DMCS's Disarm Strike (and the game's Intimidation skill) call `BrainModuleFear.Panic`, which plays the HumanCower start, loop and end clips with `Creature.PlayAnimation` on the FullBody layer, standing as well.
+
+Fix (`Logic/CrawlReactionGuard`, `CrippleController.GuardReactions`, `PreAnimatorHook`), both before the animator plays them:
+- Stagger: only its clip goes (Nadi 2026-12-03, "bau um"). The Hit trigger is reset (`Animator.ResetTrigger(Brain.hashHit)`); `Brain.currentStagger` stays set and the game's `StaggerCoroutine` waits for `IsBusy`. After Crawler Stagger Time (new, Advanced, default 0.8 s) Achilles clears `IsBusy`, which the clip would have cleared on its exit, and the coroutine ends the stagger the next frame. A second hit while held loses its clip too and starts the time again. Also covers the parry recoil (Hit trigger without `currentStagger`).
+- Why not the whole stagger (the first build ended it with `StopStagger` inside the hit): DMCS's Disarm Requires Stagger (default on) judges the stagger at the start of the hand hit (DMCS `HitInfo.RecordStart`, `DisarmStrike.OnCreatureHit`), so a hand hit could no longer disarm a crawler. Read in DMCS 0.4.0-beta.2, not run with that build.
+- While staggered the crawler pauses as a staggered NPC does: `IsBusy` makes the AI's MoveTo and TurnTo fail, and the ground swing waits (`GroundFightInput.IsStaggered`, as the game's melee waits while `currentStagger` is set). Screams go on.
+- Cower: `BrainModuleFear.StopPanic`, and `endPanicBrainActiveTime` set to now, so the behaviour tree runs again at the fear module's next cycle, as the game's own hit ends a panic. When a cower clip already plays on the FullBody layer, it is cut first (`Creature.StopAnimation(interrupt: true)`); a plain stop lets the clips run on into the standing end clip. `IsBusy` is then cleared when no busy state runs, no dynamic clip plays and no stagger is held (`ClearsBusy`).
+- When: at the end of every hit on a crawler (`onCreatureHit`, OnEnd, which `Creature.Damage` raises right after TryPush, so the clip goes inside the hit), and every frame right before the animators: a system in Unity's player loop just before `PreLateUpdate.DirectorUpdateAnimationBegin`, after every script's Update and coroutines (docs.unity.com, Profiler markers reference). It is taken out on ScriptDisable and ScriptUnload. ScriptUpdate guards too, only for frames the hook does not cover (`GuardInScriptUpdate`).
+
+Why the player loop: the first build guarded in Achilles' ScriptUpdate. DMCS starts its cower in its own ScriptUpdate, which runs after Achilles', so the animator took the cower's first clip in that frame; the next frame's StopPanic stopped it plainly and it stood the crawler up (run 20261203-155031: animated hips 0.19 -> 0.89 m within 9 frames). The busy-state count read 0 while the cower clip played: it does not count dynamic clips.
+
+Crawler Stagger Time default: the game's own stagger on a standing NPC (probe D, the same torso hit three times) lasted 0.832-0.844 s from hit to `stagger None` (log times, run 20261203-163728). Crawlers with 0.8 s: 0.828-0.836 s (A-C, same run).
+
+Runs (BasHarness, headless, 90 fps, game 1.4.0.261127001; `harness/probe/crawler-reactions.txt`; `harness/compat/dmcs-cower.txt` with DMCS 0.4.0-beta.2, Disarm Requires Stagger on, Cower 100 %). Numbers from `tools/crawler-reactions.py`: animated hips in the 1.5 s after the event. A crawler sits or kneels at 0.1-0.4 m, standing is about 0.9 m. Films in `artifacts/harness/<run>/`, not in the repo.
+
+| Case | v0.8.21 (red) | v0.8.22 (green) |
+|---|---|---|
+| Sitting crawler, torso hit (push 1) | 0.19 -> 0.87 m, 110 of 112 frames more than 0.15 m above (run 20261203-154708) | max 0.35 m (run 20261203-163728); the 30 frames above are its crawl pose, 0.32-0.35 m, after the stagger ended |
+| Kneeler, torso hit | 0.35 -> 0.87 m, 93 of 112 frames | max 0.41 m, 0 frames |
+| Back in the crawl after a knock-over, torso hit | 0.11 -> 0.87 m, 94 of 134 frames | max 0.12 m, 0 frames |
+| DMCS: torso hit, hand hit 0.46 s later | torso hit 0.18 -> 0.87 m; disarmed; cower 0.86 -> 0.89 m (run 20261203-163646) | disarmed; DMCS waited 0.4 s for the stagger to end, then the cower was cancelled in the same frame; max 0.36 m after the torso hit, 0.39 m after the cower (run 20261203-163900) |
+
+Unit tests: the new tests against v0.8.21's code do not compile (`StaggerStep`, `CowerStop` missing); green: 384 of 384.
+
+Regression (all `harness/*.txt`, run 20261203-164024): 16 of 18 pass. `smoke` was stale since v0.8.20 (it expected 38 options, v0.8.21 loads 40; `Crawl Animation` was missing); brought up to the 41 options of v0.8.22, it passes (run 20261203-165220). `step4-d-collapse-cry` fails the same way on v0.8.21 (run in a worktree of be5d5f4, same afternoon): the death cry is asked for (`COLLAPSE CRY | dialog=death`), but no `VOICE | dialog=death` line follows, only the game's own `dialog=hit` grunt 10 ms later. Not caused by this change; most likely the game's update to 1.4.0 (the last full run, 2026-11-30, was on 1.3.2). Not looked into yet.
+
+Not covered: the headset look. No probe starts the parry recoil, the game's Intimidation cower or DMCS Charge Stagger (`ForceStaggerBehaviour`); they go through the same code. Found while reading, unchanged since v0.8.21 and not guarded: a stunned crawler (the player's Discombobulate skill) gets the stun clip from the stagger coroutine (`stunAnimationID`, `Creature.PlayAnimation`, full body), so it would most likely rise. The stagger's own recoil (`DynamicSpeedMultiplier` -0.5 for 0.2 s on a running dynamic clip, such as a ground swing or the kneeler's fall) now runs as in the game; not measured on its own.

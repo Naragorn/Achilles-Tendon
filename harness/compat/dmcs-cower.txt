@@ -1,0 +1,66 @@
+# DMCS compat (v0.8.22): DMCS's hand-hit disarm works on a crawler, and the cower that follows does not raise it.
+# - Disarm Requires Stagger (DMCS default on) judges the stagger at the start of the hand hit (DMCS
+#   HitInfo.RecordStart): a torso hit staggers the crawler first (only its standing clip is taken away, the stagger runs
+#   on for Crawler Stagger Time), then the hand hit disarms.
+# - Disarmed Cower (BrainModuleFear.Panic plays HumanCower, a full-body clip that raises a crawler): in the Windows
+#   headset run of 2026-12-03 a crawler cowered through its knockdown and its return into the crawl. Achilles ends it
+#   before the animator plays it.
+# Needs DMCS loaded too:
+#   DMCS_MOD=../DMCS/src/DMCS/bin/Release/net472 tools/harness.sh harness/compat/dmcs-cower.txt
+# Compare the FRAME lines (anim = animated hips above the feet, tools/crawler-reactions.py) and the films with a run of
+# the build before (red: v0.8.21 needs Disarm Requires Stagger off here, its crawlers stood up in the stagger itself).
+wait-level
+frame-rate 90
+press DMCS "Reset To Defaults"
+set-option DMCS "Debug Logging" true
+set-option DMCS "Adrenaline Enabled" false
+set-option DMCS "Charge Stagger Enabled" false
+set-option DMCS "Disarm Requires Stagger" true
+set-option DMCS "Body Hit Drop" false
+set-option DMCS "Disarmed Shock Chance" 0
+set-option DMCS "Disarmed Back Off Chance" 0
+set-option DMCS "Disarmed Cower Chance" 100
+set-option DMCS "Disarmed Cower Time" 5
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "DMCS Adrenaline" false
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 1.0
+record-start cower-sit fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+wait 0.3
+mark
+hit-npc RightHand
+expect-log [DMCS][Disarm Strike] disarmed
+wait 2.5
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+press DMCS "Reset To Defaults"
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+set-option AchillesTendon "DMCS Adrenaline" true
+expect-no-log Exception
+quit

@@ -86,6 +86,10 @@ namespace AchillesTendon
         private readonly Dictionary<Creature, float> turnWatch = new Dictionary<Creature, float>();
         private readonly Dictionary<Creature, float> turnLastYaw = new Dictionary<Creature, float>();
         private readonly List<Creature> turnScratch = new List<Creature>();
+        private readonly List<Creature> guardScratch = new List<Creature>();
+
+        // Crawlers whose stagger runs without its standing clip, and when it ends (CrawlReactionGuard.StaggerStepFor).
+        private readonly Dictionary<Creature, float> staggerHeldUntil = new Dictionary<Creature, float>();
         private const float TurnWatchSeconds = 2f;
         // 0.5 degrees: with Crawl Turn Speed 25 % a frame turns only 2-6 degrees, so 2 cut the turn's tail off.
         private const float TurnLogMinDegrees = 0.5f;
@@ -102,6 +106,10 @@ namespace AchillesTendon
         {
             crippled.Add(creature);
             trace.Watch(creature, "CUT", 3f);
+            // GuardReactions acts before the animator (PreAnimatorHook, right before the frame's animation step): true
+            // while the creature's animator updates in that step (Normal), not in the physics step (AnimatePhysics).
+            ModLog.Verbose("ANIMATOR | " + GameAdapters.Label(creature) + " | update mode "
+                + (creature.animator != null ? creature.animator.updateMode.ToString() : "-"));
             CancelAttack(creature);
             var roll = UnityEngine.Random.value;
             var pose = CrippleRules.PoseFor(ModOptions.LieFlatChance, roll);
@@ -363,6 +371,7 @@ namespace AchillesTendon
             lastCrawlDirection.Remove(creature);
             gaitShown.Remove(creature);
             falls.Remove(creature);
+            EndHeldStagger(creature);
         }
 
         private static CrippledCreatureState StateOf(Creature creature)
@@ -403,6 +412,10 @@ namespace AchillesTendon
         // Re-applied every frame: the game resets Height on state changes and while blocking.
         private void Crawl(Creature creature, float speedFactor)
         {
+            if (CrawlReactionGuard.GuardInScriptUpdate(PreAnimatorHook.Installed, PreAnimatorHook.LastFrame, UnityEngine.Time.frameCount))
+            {
+                GuardReactions(creature, "frame");
+            }
             LogPose(creature);
             GuardDefense(creature);
             groundPickup.Guard(creature);
@@ -1088,6 +1101,137 @@ namespace AchillesTendon
             }
         }
 
+        /// <summary>Every crawler's stagger and cower (GuardReactions), once per frame right before the animators run (PreAnimatorHook).</summary>
+        public void GuardAll(string via)
+        {
+            if (crawling.Count == 0)
+            {
+                return;
+            }
+            guardScratch.Clear();
+            guardScratch.AddRange(crawling);
+            foreach (var creature in guardScratch)
+            {
+                if (creature != null && !creature.isKilled)
+                {
+                    GuardReactions(creature, via);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The game's standing reactions must not play on a crawler (CrawlReactionGuard), and both are handled before the
+        /// animator runs: the stagger loses its standing clip and runs on for Crawler Stagger Time, the cower is ended
+        /// the game's own way. Called every frame right before the animators
+        /// (PreAnimatorHook, after every script's Update: DMCS starts its cower in its ScriptUpdate, after Achilles'), from
+        /// the end of every hit on a crawler (AchillesTendonScript.OnCreatureHit, OnEnd, which Creature.Damage raises right
+        /// after the game's hit reaction started its stagger: its clip goes inside the hit, before any other script runs), and
+        /// in ScriptUpdate only for frames the hook does not cover (CrawlReactionGuard.GuardInScriptUpdate).
+        /// </summary>
+        /// <param name="via">For the log: "pre-animator", "hit" or "frame".</param>
+        public void GuardReactions(Creature creature, string via)
+        {
+            var instance = creature.brain != null ? creature.brain.instance : null;
+            var animator = creature.animator;
+            if (instance == null || animator == null)
+            {
+                return;
+            }
+            var hitTrigger = animator.isActiveAndEnabled && animator.GetBool(Brain.hashHit);
+            var held = staggerHeldUntil.TryGetValue(creature, out var heldUntil);
+            var now = UnityEngine.Time.time;
+            switch (CrawlReactionGuard.StaggerStepFor(hitTrigger, held, now, heldUntil))
+            {
+                case StaggerStep.TakeBackClip:
+                    // The animator never plays the standing clip; the game's StaggerCoroutine runs on (it waits for IsBusy,
+                    // which stays set until the End step), so the crawler pauses and counts as staggered meanwhile.
+                    animator.ResetTrigger(Brain.hashHit);
+                    staggerHeldUntil[creature] = now + ModOptions.CrawlerStaggerTime;
+                    trace.Watch(creature, "STAGGER CLIP STOPPED", 2f);
+                    ModLog.Verbose("STAGGER CLIP STOPPED | " + GameAdapters.Label(creature) + " | " + creature.brain.currentStagger
+                        + " | via " + via + " | held " + ModOptions.CrawlerStaggerTime.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
+                    break;
+                case StaggerStep.End:
+                    ModLog.Verbose("STAGGER ENDS | " + GameAdapters.Label(creature) + " | " + creature.brain.currentStagger
+                        + " | via " + via + " | " + EndHeldStagger(creature));
+                    break;
+            }
+            var fear = instance.GetModule<BrainModuleFear>(autoAddModuleIfMissing: false);
+            var cowering = fear != null && fear.isCowering;
+            var cower = CrawlReactionGuard.CowerStopFor(cowering, cowering && CowerClipPlays(animator, fear));
+            if (cower != CowerStop.None)
+            {
+                if (cower == CowerStop.Interrupt)
+                {
+                    creature.StopAnimation(interrupt: true);
+                }
+                fear.StopPanic();
+                // As the game's own hit ends a panic (BrainModuleFear.CreatureHit): its behaviour tree runs again at the
+                // fear module's next cycle.
+                fear.endPanicBrainActiveTime = UnityEngine.Time.time;
+                var busy = ClearBusyLeftBehind(creature);
+                trace.Watch(creature, "COWER STOPPED", 2f);
+                ModLog.Verbose("COWER STOPPED | " + GameAdapters.Label(creature) + " | " + cower + " | via " + via + " | " + busy);
+            }
+        }
+
+        // One of the cower's clips (BrainModuleFear.cowerAnimation, played through Creature.PlayAnimation) is the current or
+        // the next clip of the animator's FullBody layer, the layer the dynamic clips play on (as FallHoldsStanding reads
+        // the kneeler's fall forward).
+        private static bool CowerClipPlays(UnityEngine.Animator animator, BrainModuleFear fear)
+        {
+            var layer = animator.GetLayerIndex(FullBodyLayer);
+            if (layer < 0 || fear.cowerAnimation == null || fear.cowerAnimation.animationClips == null)
+            {
+                return false;
+            }
+            var current = animator.GetCurrentAnimatorClipInfo(layer);
+            var next = animator.GetNextAnimatorClipInfo(layer);
+            foreach (var clip in fear.cowerAnimation.animationClips)
+            {
+                if (clip != null && clip.animationClip != null && (HasClip(current, clip.animationClip) || HasClip(next, clip.animationClip)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // The end of a stagger held without its clip (its time is up, or its NPC's crawl ends): IsBusy, which the clip that
+        // never played would have cleared, is cleared, so the game's StaggerCoroutine ends the stagger the next frame.
+        private string EndHeldStagger(Creature creature)
+        {
+            if (!staggerHeldUntil.Remove(creature) || creature == null || creature.animator == null)
+            {
+                return "nothing held";
+            }
+            return ClearBusyLeftBehind(creature);
+        }
+
+        // IsBusy after a stopped reaction (CrawlReactionGuard.ClearsBusy): cleared the way the game's own cancels clear
+        // it (Creature.SetAnimatorBusy, as PickupItem's end callback does) when nothing busy is left in the animator and
+        // no stagger is held.
+        private string ClearBusyLeftBehind(Creature creature)
+        {
+            var running = BusyStatesRunning(creature.animator);
+            var busy = creature.IsAnimatorBusy();
+            var held = staggerHeldUntil.ContainsKey(creature);
+            var clears = CrawlReactionGuard.ClearsBusy(busy, running, creature.isPlayingDynamicAnimation, held);
+            if (clears)
+            {
+                creature.SetAnimatorBusy(false);
+            }
+            return "busy " + busy + (clears ? " -> False" : " kept") + " (busy states " + running
+                + ", dynamic clip " + creature.isPlayingDynamicAnimation + (held ? ", stagger held" : string.Empty) + ")";
+        }
+
+        // The busy states the animator runs now: the count ThunderRoad.Utilities.BusyState keeps per animator (raised on a
+        // busy state's enter, lowered on its exit; it sets IsBusy from it).
+        private static int BusyStatesRunning(UnityEngine.Animator animator)
+        {
+            return ThunderRoad.Utilities.BusyState.animatorBusyStates.TryGetValue(animator, out var count) ? count : 0;
+        }
+
         private void RestoreDefense(Creature creature)
         {
             if (!defenseIKBefore.TryGetValue(creature, out var before))
@@ -1124,6 +1268,7 @@ namespace AchillesTendon
         private void StopCrawl(Creature creature)
         {
             lastPoseLog.Remove(creature);
+            EndHeldStagger(creature);
             if (!crawling.Remove(creature))
             {
                 return;

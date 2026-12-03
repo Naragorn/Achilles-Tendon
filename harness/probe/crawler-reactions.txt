@@ -1,0 +1,109 @@
+# Probe: the game's standing reactions on a crawler (2026-12-03). In the Windows headset run of 2026-12-03 crawlers
+# stood up for a moment after a hit that did not kill them: the game's stagger (BrainModuleHitReaction.TryPush plays a
+# standing clip; animated hips 0.11 -> 0.80 m in the frame of the hit). Since v0.8.22 only that clip is taken away; the
+# stagger runs on for Crawler Stagger Time (the crawler pauses and counts as staggered, for DMCS's disarm). Compare
+# the FRAME lines (anim = animated hips above the feet, tools/crawler-reactions.py) and the films with a run of the
+# build before (red). Every hit falls inside a FRAME window (CUT 3 s, KNOCKED DOWN 9 s). Not in the default run.
+#   A  sitting crawler: a hit that staggers (push=1), 1.5 s after the cut
+#   B  kneeler: the same hit, 1.5 s after the cut
+#   C  sitting crawler knocked over (npc-tk-throw): the same hit 0.3 s after it starts back into the crawl
+#   D  the game's own stagger on a standing NPC, the same hit three times: the time from each hit step to its
+#      "stagger None" step in Player.log is what Crawler Stagger Time copies
+# The stagger steps of A-C need the v0.8.22 build (the build before ended the stagger inside the hit).
+# The cower (DMCS Disarm Strike, BrainModuleFear.Panic): harness/compat/dmcs-cower.txt.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# A. Sitting crawler.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 1.2
+record-start hit-sit fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+expect-npc stagger None within=2
+wait 0.5
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# B. Kneeler.
+set-option AchillesTendon "Kneel Chance" 1
+spawn-npc HumanMale distance=3.5 angle=-60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log FALL FORWARD | HumanMale
+wait 1.2
+record-start hit-kneel fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.3
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+expect-npc stagger None within=2
+wait 0.5
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# C. Sitting crawler knocked over, hit on its way back into the crawl.
+set-option AchillesTendon "Kneel Chance" 0
+spawn-npc HumanMale distance=3.5 angle=120 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 2
+npc-tk-throw speed=3
+await-log 3 KNOCKED DOWN | HumanMale
+record-start hit-return fps=30 width=960 height=540 views=npc distance=3.0 rise=1.2 angle=90
+await-log 12 BACK TO CRAWL | HumanMale
+wait 0.3
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+expect-npc stagger None within=2
+wait 1.2
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+# D. The game's own stagger on a standing NPC (no cut), the same hit three times.
+spawn-npc HumanMale distance=3.5 angle=0 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 1.5
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+expect-npc stagger None within=4
+wait 1.5
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+expect-npc stagger None within=4
+wait 1.5
+hit-npc Torso type=Blunt push=1
+expect-npc staggered True within=0.2
+expect-npc stagger None within=4
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Lie Flat Chance" 0.05
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Bleed-Out Enabled" true
+expect-no-log Exception
+quit

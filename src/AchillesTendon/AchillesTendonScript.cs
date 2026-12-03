@@ -33,6 +33,14 @@ namespace AchillesTendon
             EventManager.onCreatureKill += OnCreatureKill;
             EventManager.onCreatureAttacking += OnCreatureAttacking;
             ModLog.Info("Enabled, listening to EventManager.onCreatureHit");
+            if (PreAnimatorHook.Install(GuardBeforeAnimators))
+            {
+                ModLog.Info("Crawler reaction guard runs right before the animators (player loop, PreLateUpdate)");
+            }
+            else
+            {
+                ModLog.Warn("Crawler reaction guard: no animator system in the player loop, guarding in ScriptUpdate instead (one frame late for reactions started after it)");
+            }
         }
 
         public override void ScriptDisable()
@@ -40,6 +48,7 @@ namespace AchillesTendon
             EventManager.onCreatureHit -= OnCreatureHit;
             EventManager.onCreatureKill -= OnCreatureKill;
             EventManager.onCreatureAttacking -= OnCreatureAttacking;
+            PreAnimatorHook.Remove();
             dmcs.Clear();
             visualizer.Clear();
             cripple.ReleaseAll();
@@ -54,12 +63,27 @@ namespace AchillesTendon
             EventManager.onCreatureHit -= OnCreatureHit;
             EventManager.onCreatureKill -= OnCreatureKill;
             EventManager.onCreatureAttacking -= OnCreatureAttacking;
+            PreAnimatorHook.Remove();
             dmcs.Clear();
             visualizer.Clear();
             cripple.ReleaseAll();
             bleed.Clear();
             groundFight.Clear();
             cry.Clear();
+        }
+
+        // Player loop, after every ScriptUpdate and right before the animators (PreAnimatorHook): the game's stagger and
+        // cower on a crawler end here before the animator plays them, whichever script started them this frame.
+        private void GuardBeforeAnimators()
+        {
+            try
+            {
+                cripple.GuardAll("pre-animator");
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error("Crawler reaction guard failed: " + ex);
+            }
         }
 
         public override void ScriptUpdate()
@@ -139,8 +163,26 @@ namespace AchillesTendon
 
         // OnStart is used because Creature.Damage only raises OnEnd for hits that
         // do not kill; a killing heel cut must be seen too.
+        // OnEnd of a hit on a crawler: Creature.Damage raised the creature's own damage event just before this one, on
+        // which the game's hit reaction started its stagger (BrainModuleHitReaction.OnDamage -> TryPush). Its standing
+        // clip is taken back here, in the same call, before any animator update; the stagger runs on (CrawlReactionGuard).
         private void OnCreatureHit(Creature creature, CollisionInstance hit, EventTime eventTime)
         {
+            if (eventTime == EventTime.OnEnd)
+            {
+                if (creature != null && cripple.IsCrawling(creature))
+                {
+                    try
+                    {
+                        cripple.GuardReactions(creature, "hit");
+                    }
+                    catch (Exception ex)
+                    {
+                        ModLog.Error("Crawler reaction guard failed: " + ex);
+                    }
+                }
+                return;
+            }
             if (eventTime != EventTime.OnStart || !ModOptions.TendonEnabled)
             {
                 return;

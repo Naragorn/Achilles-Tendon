@@ -98,6 +98,7 @@ namespace AchillesTendon
                 text += " | animator off";
             }
             text += " | dyn=" + creature.isPlayingDynamicAnimation + " atk=" + (creature.brain != null && creature.brain.isAttacking)
+                + " | " + Reactions(creature)
                 + " | calf pin=" + CalfPin(ragdoll, ci)
                 + " | " + RightHand(creature, ci);
             return text;
@@ -125,6 +126,52 @@ namespace AchillesTendon
                 + " ik=" + ikWeight.ToString("0.00", ci) + ":" + ikTarget
                 + " def=" + (brain != null && brain.isDefending)
                 + " block=" + (creature.animator != null && creature.animator.isActiveAndEnabled ? creature.animator.GetFloat(Brain.hashBlock).ToString("0.00", ci) : "-");
+        }
+
+        // The game's standing reactions a crawler must not show (CrawlReactionGuard): the stagger, its Hit trigger still
+        // waiting for the animator, the animator's busy flag and the cower.
+        private static string Reactions(Creature creature)
+        {
+            var brain = creature.brain;
+            var animator = creature.animator;
+            var on = animator != null && animator.isActiveAndEnabled;
+            var fear = brain != null && brain.instance != null ? brain.instance.GetModule<BrainModuleFear>(autoAddModuleIfMissing: false) : null;
+            return "stagger=" + (brain != null ? brain.currentStagger.ToString() : "-")
+                + " hit=" + (on ? animator.GetBool(Brain.hashHit).ToString() : "-")
+                + " busy=" + (on ? creature.IsAnimatorBusy().ToString() : "-")
+                + " cower=" + (fear != null && fear.isCowering)
+                + " fb=" + (on ? FullBodyClips(animator) : "-");
+        }
+
+        // The clips on the animator's FullBody layer, where the dynamic clips play (a cower, a kneeler's fall forward):
+        // current, then "->" and the next one while it blends over.
+        private static string FullBodyClips(Animator animator)
+        {
+            var layer = animator.GetLayerIndex("FullBody");
+            if (layer < 0)
+            {
+                return "none";
+            }
+            var text = Names(animator.GetCurrentAnimatorClipInfo(layer));
+            if (animator.IsInTransition(layer))
+            {
+                text += "->" + Names(animator.GetNextAnimatorClipInfo(layer));
+            }
+            return text;
+        }
+
+        private static string Names(AnimatorClipInfo[] infos)
+        {
+            if (infos.Length == 0)
+            {
+                return "-";
+            }
+            var text = string.Empty;
+            foreach (var info in infos)
+            {
+                text += (text.Length > 0 ? "+" : string.Empty) + (info.clip != null ? info.clip.name : "null");
+            }
+            return text;
         }
 
         private static string Vec(Vector3 v, CultureInfo ci)

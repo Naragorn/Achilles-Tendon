@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Did a crawler stand up when it was hit or made to cower? Reads the Achilles FRAME lines (Debug Logging) of a
+Player.log from harness/probe/crawler-reactions.txt or harness/compat/dmcs-cower.txt and prints, per event (each hit
+on a crawler, each DMCS cower): the animated hips before it, the highest animated and physical hips in the 1.5 s after
+it (cut short by the next event), how many frames the animated hips were more than 0.15 m above before, the guard's
+STAGGER/COWER lines and the FullBody layer's clips (fb=). Then, from the harness steps, how long each stagger lasted:
+from a hit-npc step to the next "expect-npc stagger None" step (v0.8.22 probes; the game's own stagger on a standing NPC
+is probe D). A crawler sits or kneels with animated hips at
+0.1-0.4 m; standing is about 0.9 m. The "hit Head" rows are the probes' kills (the dying clip rises too) and the
+"hit LeftFoot" rows the next cut (creature labels are reused by the game's pool).
+
+Usage: tools/crawler-reactions.py artifacts/harness/<run>/<scenario>/Player.log [...]"""
+import re
+import sys
+from datetime import datetime
+
+TS = re.compile(r"^(\S+) ")
+FRAME = re.compile(r"FRAME \| (\S+ #-?\d+) \| (.*?) t=([\d.]+) f=(\d+) \| state=(\w+) ragdoll=(\w+) up=(\w+) \| hips=([\d.\-]+) anim=([\d.\-]+)(.*)$")
+HIT = re.compile(r"\[AchillesTendon\] (?:miss \([^)]*\)|HEEL HIT) \| target=(\S+ #-?\d+) \| part=\S+ type=(\w+)")
+COWER = re.compile(r"\[DMCS\]\[Disarm Strike\] (\S+) cowers now")
+GUARD = re.compile(r"\[AchillesTendon\] (STAGGER STOPPED|STAGGER CLIP STOPPED|STAGGER ENDS|COWER STOPPED) \| (\S+ #-?\d+) \| (.*)$")
+STEP = re.compile(r"\[BasHarness\] STEP \d+/\d+ PASS line (\d+): (.*?) -- ")
+EXTRA = re.compile(r"stagger=(\w+) hit=(\w+) busy=(\w+) cower=(\w+)")
+SPEED = re.compile(r"speed=([\-\d.]+)")
+FB = re.compile(r"fb=(\S+)")
+
+
+def ts(line):
+    m = TS.match(line)
+    if not m:
+        return None
+    try:
+        return datetime.fromisoformat(m.group(1)).timestamp()
+    except ValueError:
+        return None
+
+
+def analyse(path):
+    frames = []  # (time, label, frame, anim, hips, rest)
+    events = []  # (time, kind, label)
+    guards = []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        t = ts(line)
+        if t is None:
+            continue
+        m = FRAME.search(line)
+        if m:
+            frames.append((t, m.group(1), int(m.group(4)), float(m.group(9)), float(m.group(8)), m.group(10), m.group(6)))
+            continue
+        m = HIT.search(line)
+        if m:
+            events.append((t, "hit " + m.group(2), m.group(1)))
+            continue
+        m = COWER.search(line)
+        if m:
+            events.append((t, "cower", None))
+            continue
+        m = GUARD.search(line)
+        if m:
+            guards.append((t, m.group(1), m.group(2), m.group(3)))
+    print(path)
+    print("  event  | npc              | before anim | max anim after (frame +n) | max hips after | frames anim>+0.15 | guard")
+    events.sort()
+    for i, (t, kind, label) in enumerate(events):
+        if label is None:
+            # the cower names the creature by its game name; take the crawler with FRAME lines at that moment
+            near = [f for f in frames if abs(f[0] - t) < 0.05]
+            label = near[0][1] if near else "?"
+        mine = [f for f in frames if f[1] == label]
+        before = [f for f in mine if t - 0.3 <= f[0] < t]
+        # up to 1.5 s, but not past the next hit or cower (a kill ends the comparison: its dying clip rises too)
+        end = t + 1.5
+        for t2, _, _ in events[i + 1:]:
+            if t2 > t + 0.03:
+                end = min(end, t2)
+                break
+        after = [f for f in mine if t <= f[0] < end]
+        if not after or not before:
+            continue
+        base = sorted(f[3] for f in before)[len(before) // 2] if before else after[0][3]
+        top = max(after, key=lambda f: f[3])
+        tophips = max(f[4] for f in after)
+        jumped = [f for f in after if f[3] > base + 0.15]
+        g = [x for x in guards if x[2] == label and -0.1 < x[0] - t < 1.5]
+        first = after[0][2]
+        clips = []
+        for f in after:
+            m2 = FB.search(f[5])
+            if m2 and m2.group(1) not in clips:
+                clips.append(m2.group(1))
+        print("  %-14s | %-20s | %11.3f | %.3f (f+%d)%s | %.3f | %d of %d%s | %s" % (
+            kind, label, base, top[3], top[2] - first,
+            "" if not jumped else ", first f+%d" % (jumped[0][2] - first),
+            tophips, len(jumped), len(after),
+            "" if not jumped else " (%.2f s)" % (jumped[-1][0] - jumped[0][0]),
+            "; ".join("%s %s" % (x[1], x[3]) for x in g) or "-"))
+        if clips:
+            print("  %14s   FullBody clips after it: %s" % ("", ", ".join(clips)))
+
+
+def stagger_times(path):
+    """From each hit-npc step to the next "expect-npc stagger None" step (none in between: no row)."""
+    hit = None
+    rows = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            m = STEP.search(line)
+            if not m:
+                continue
+            step = m.group(2)
+            if step.startswith("hit-npc "):
+                hit = (ts(line), m.group(1), step.split(" ")[1])
+            elif step.startswith("expect-npc stagger None") and hit:
+                rows.append((hit[1], hit[2], ts(line) - hit[0]))
+                hit = None
+    if rows:
+        print("  stagger lasted (hit-npc step -> stagger None step, log times):")
+        for line, part, secs in rows:
+            print("    script line %-4s hit %-10s %.3f s" % (line, part, secs))
+
+
+for p in sys.argv[1:]:
+    analyse(p)
+    stagger_times(p)

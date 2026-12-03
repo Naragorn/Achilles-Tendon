@@ -39,6 +39,11 @@
       <HintPath>$(BasManagedDir)/ThunderRoad.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- BusyState: the animator's busy-state count (CrawlReactionGuard). Part of the game, next to ThunderRoad.dll. -->
+    <Reference Include="ThunderRoad.Utilities">
+      <HintPath>$(BasManagedDir)/ThunderRoad.Utilities.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine">
       <HintPath>$(BasManagedDir)/UnityEngine.dll</HintPath>
       <Private>false</Private>

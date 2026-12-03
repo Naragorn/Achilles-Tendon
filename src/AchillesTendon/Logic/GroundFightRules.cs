@@ -23,6 +23,12 @@ namespace AchillesTendon.Logic
         /// <summary>A dynamic animation (the last swing) is still playing.</summary>
         public bool IsPlayingAnimation;
 
+        /// <summary>
+        /// Staggered (Brain.currentStagger): a hit staggers a crawler for Crawler Stagger Time (CrawlReactionGuard), and a
+        /// staggered NPC does not attack, as the game's melee waits while it is set.
+        /// </summary>
+        public bool IsStaggered;
+
         public float DistanceToPlayer;
         public float AttackRange;
         public float SinceLastAttack;
@@ -63,6 +69,7 @@ namespace AchillesTendon.Logic
                 && input.AttacksOn
                 && input.IsAttacker
                 && !input.IsPlayingAnimation
+                && !input.IsStaggered
                 && input.DistanceToPlayer <= input.AttackRange
                 && input.SinceLastAttack >= input.AttackInterval;
             return new GroundFightDecision

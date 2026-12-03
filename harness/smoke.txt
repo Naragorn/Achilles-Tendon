@@ -4,13 +4,13 @@
 # Checks the defaults, so it must be the first scenario of a run (fresh prefix);
 # scenarios in one run share the prefix and the game keeps option values.
 wait-level
-expect-log [ModManager][ModOption][AchillesTendon] Loaded 38 ModOptions
+expect-log [ModManager][ModOption][AchillesTendon] Loaded 41 ModOptions
 expect-log [AchillesTendon] Loaded Heel of Achilles
 expect-log [ModManager][ThunderScript][AchillesTendon] Loaded ThunderScript: AchillesTendon.AchillesTendonScript
 expect-log [AchillesTendon] Enabled, listening to EventManager.onCreatureHit
 
 # Every option with its category (v0.8.11: 16 in the feature groups, 21 fine-tuning options in Advanced;
-# Allowed Damage Types, Blood Effects and Steady Crawl Pose removed, Nadi 2026-11-26; v0.8.13: Sit Down Delay, 22 in Advanced; v0.8.15: Cut Sound, 17 in the feature groups)
+# Allowed Damage Types, Blood Effects and Steady Crawl Pose removed, Nadi 2026-11-26; v0.8.13: Sit Down Delay, 22 in Advanced; v0.8.15: Cut Sound, 17 in the feature groups; v0.8.20: Crawl Animation, 18 in the feature groups; v0.8.22: Crawler Stagger Time, 23 in Advanced; 41 in all)
 # Achilles Tendon
 option-exists AchillesTendon "Achilles Tendon Enabled" category="Achilles Tendon" type=Boolean save=true
 option-exists AchillesTendon "Heel Zone Size" category="Achilles Tendon" type=Single save=true
@@ -20,6 +20,7 @@ option-exists AchillesTendon "Lie Flat Chance" category="Achilles Tendon" type=S
 option-exists AchillesTendon "Kneel Chance" category="Achilles Tendon" type=Single save=true
 option-exists AchillesTendon "Crawl Speed" category="Achilles Tendon" type=Single save=true
 option-exists AchillesTendon "Cut Sound" category="Achilles Tendon" type=Boolean save=true
+option-exists AchillesTendon "Crawl Animation" category="Achilles Tendon" type=Boolean save=true
 # Bleed-Out
 option-exists AchillesTendon "Bleed-Out Enabled" category="Bleed-Out" type=Boolean save=true
 option-exists AchillesTendon "Bleed-Out Duration" category="Bleed-Out" type=Single save=true
@@ -44,6 +45,7 @@ option-exists AchillesTendon "Crawl Stop Speed" category=Advanced type=Single sa
 option-exists AchillesTendon "Sit Down Delay" category=Advanced type=Single save=true
 option-exists AchillesTendon "Leg Strength" category=Advanced type=Single save=true
 option-exists AchillesTendon "Crawl Turn Speed" category=Advanced type=Single save=true
+option-exists AchillesTendon "Crawler Stagger Time" category=Advanced type=Single save=true
 option-exists AchillesTendon "Blood Pulse Interval" category=Advanced type=Single save=true
 option-exists AchillesTendon "Weakest Crawl Speed" category=Advanced type=Single save=true
 option-exists AchillesTendon "Scream Slowdown" category=Advanced type=Single save=true
@@ -66,12 +68,14 @@ expect-option AchillesTendon "Lie Flat Chance" 0.05
 expect-option AchillesTendon "Kneel Chance" 0.3
 expect-option AchillesTendon "Clutch Chest Chance" 0.5
 expect-option AchillesTendon "Crawl Speed" 0.3
+expect-option AchillesTendon "Crawl Animation" true
 expect-option AchillesTendon "Crawl Body Height" 0.2
 expect-option AchillesTendon "Crawl Start Speed" 0.4
 expect-option AchillesTendon "Crawl Stop Speed" 0.1
 expect-option AchillesTendon "Sit Down Delay" 1.5
 expect-option AchillesTendon "Leg Strength" 4
 expect-option AchillesTendon "Crawl Turn Speed" 0.25
+expect-option AchillesTendon "Crawler Stagger Time" 0.8
 expect-option AchillesTendon "Bleed-Out Enabled" true
 expect-option AchillesTendon "Bleed-Out Duration" 45
 expect-option AchillesTendon "Blood Pulse Interval" 2
