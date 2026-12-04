@@ -4,7 +4,7 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Work in progress (v0.8.24).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
+> **Work in progress (v0.8.25).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
 
 ## What it does
 

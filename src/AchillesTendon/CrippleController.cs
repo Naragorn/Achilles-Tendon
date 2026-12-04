@@ -60,6 +60,9 @@ namespace AchillesTendon
         // Debug Logging only: FRAME lines after each visible switch (PoseTrace).
         private readonly PoseTrace trace = new PoseTrace();
 
+        // Debug Logging only: who held each crawler's ragdoll last frame (GrabTraceRules), for the GRABBED / LET GO lines.
+        private readonly Dictionary<Creature, GrabHold> grabSeen = new Dictionary<Creature, GrabHold>();
+
         // Crawlers knocked over and not yet back in their crawl pose, and since when the return runs (CrawlerStepFor).
         private readonly HashSet<Creature> knockedDown = new HashSet<Creature>();
         private readonly Dictionary<Creature, float> returning = new Dictionary<Creature, float>();
@@ -380,6 +383,7 @@ namespace AchillesTendon
             stoppedAt.Remove(creature);
             lastCrawlDirection.Remove(creature);
             gaitShown.Remove(creature);
+            grabSeen.Remove(creature);
             falls.Remove(creature);
             EndHeldStagger(creature);
             brainOff.Remove(creature);
@@ -428,6 +432,7 @@ namespace AchillesTendon
                 GuardReactions(creature, "frame");
             }
             LogPose(creature);
+            TraceGrab(creature);
             GuardDefense(creature);
             groundPickup.Guard(creature);
             // Knocked over (a hard hit, a kick, a push): down until it lies still, then back into the crawl pose without the
@@ -899,8 +904,33 @@ namespace AchillesTendon
                 + " turn=" + creature.currentLocomotion.angularSpeed.ToString("0.0", ci) + " deg/s"
                 + " raw speed=" + RawGait(creature).x.ToString("0.00", ci) + " strafe=" + RawGait(creature).y.ToString("0.00", ci)
                 + " gait=" + (gaitMoving.Contains(creature) ? "moving" : "still")
-                + " | state=" + creature.state);
+                + " | state=" + creature.state + " ragdoll=" + creature.ragdoll.state
+                + " grab=" + GrabTraceRules.Label(GrabTraceRules.HoldOf(creature.ragdoll.isGrabbed, creature.ragdoll.isTkGrabbed)));
             ModLog.Verbose("CRAWL BODY | " + GameAdapters.Label(creature) + " | " + BodySupport(creature, ci));
+        }
+
+        // Debug Logging only: a GRABBED / LET GO / GRAB CHANGED line and a pose window when the player's hand or telekinesis
+        // takes or leaves a crawler (GrabTraceRules). A crawler rose to hips 0.76 m during its return with its pins at
+        // 0-2 % (headset log 2026-12-03 21:54:58); whether it was held up could not be read from that log.
+        private void TraceGrab(Creature creature)
+        {
+            if (!ModOptions.DebugLogging)
+            {
+                return;
+            }
+            var ragdoll = creature.ragdoll;
+            var hold = GrabTraceRules.HoldOf(ragdoll.isGrabbed, ragdoll.isTkGrabbed);
+            grabSeen.TryGetValue(creature, out var before);
+            var change = GrabTraceRules.ChangeEvent(before, hold);
+            if (change == null)
+            {
+                return;
+            }
+            grabSeen[creature] = hold;
+            ModLog.Verbose(change + " | " + GameAdapters.Label(creature) + " | " + GrabTraceRules.Label(before) + " -> "
+                + GrabTraceRules.Label(hold) + " | ragdoll=" + ragdoll.state + " returning=" + returning.ContainsKey(creature)
+                + " knocked down=" + knockedDown.Contains(creature));
+            trace.Watch(creature, change, 3f);
         }
 
         // Diagnosis of a dead crippled NPC hanging stiffly above the ground (2026-11-17):

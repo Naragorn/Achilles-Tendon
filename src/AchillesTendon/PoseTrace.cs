@@ -1,3 +1,4 @@
+using AchillesTendon.Logic;
 using System.Collections.Generic;
 using System.Globalization;
 using ThunderRoad;
@@ -81,6 +82,7 @@ namespace AchillesTendon
             var text = "FRAME | " + GameAdapters.Label(creature) + " | " + window.Event + " t=" + (now - window.Start).ToString("0.000", ci)
                 + " f=" + Time.frameCount
                 + " | state=" + creature.state + " ragdoll=" + ragdoll.state + " up=" + ragdoll.standingUp
+                + " grab=" + GrabTraceRules.Label(GrabTraceRules.HoldOf(ragdoll.isGrabbed, ragdoll.isTkGrabbed))
                 + " | hips=" + hips + " anim=" + animatedHips;
             if (animator != null && animator.isActiveAndEnabled)
             {

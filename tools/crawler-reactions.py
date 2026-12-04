@@ -17,7 +17,7 @@ import sys
 from datetime import datetime
 
 TS = re.compile(r"^(\S+) ")
-FRAME = re.compile(r"FRAME \| (\S+ #-?\d+) \| (.*?) t=([\d.]+) f=(\d+) \| state=(\w+) ragdoll=(\w+) up=(\w+) \| hips=([\d.\-]+) anim=([\d.\-]+)(.*)$")
+FRAME = re.compile(r"FRAME \| (\S+ #-?\d+) \| (.*?) t=([\d.]+) f=(\d+) \| state=(\w+) ragdoll=(\w+) up=(\w+)(?: grab=\S+)? \| hips=([\d.\-]+) anim=([\d.\-]+)(.*)$")
 HIT = re.compile(r"\[AchillesTendon\] (?:miss \([^)]*\)|HEEL HIT) \| target=(\S+ #-?\d+) \| part=\S+ type=(\w+)")
 COWER = re.compile(r"\[DMCS\]\[Disarm Strike\] (\S+) cowers now")
 GUARD = re.compile(r"\[AchillesTendon\] (LEFTOVER CLIP STOPPED|STAGGER STOPPED|STAGGER CLIP STOPPED|STAGGER ENDS|COWER STOPPED|STUN CLIP STOPPED|BRAIN OFF|BRAIN ON) \| (\S+ #-?\d+) \| (.*)$")
