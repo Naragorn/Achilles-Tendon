@@ -130,14 +130,15 @@ def gait_switches(path):
             continue
         m = FRAME.search(line)
         if m:
-            frames.append((t, m.group(1), float(m.group(9)), m.group(10)))
+            frames.append((t, m.group(1), float(m.group(9)), m.group(10), int(m.group(4))))
             continue
         m = GAIT.search(line)
         if m:
             gaits.append((t, m.group(1), m.group(2), line[11:23]))
     if not gaits:
         return
-    print("  gait switches: time | npc | shown | anim before | max / mean anim in 1 s | frames > 0.25 m | animator speed/strafe")
+    print("  gait switches: time | npc | shown | anim before | max / mean anim in 1 s | frames > 0.25 m | largest one-frame step"
+          " | animator speed/strafe")
     for i, (t, label, shown, clock) in enumerate(gaits):
         end = next((g[0] for g in gaits[i + 1:] if g[1] == label), t + 1.0)
         mine = [f for f in frames if f[1] == label]
@@ -148,9 +149,16 @@ def gait_switches(path):
             continue
         anims = [f[2] for f in after]
         m2 = INPUT.search(after[0][3])
-        print("    %s | %-20s | %-50s | %5s | %.2f / %.2f | %d of %d | %s" % (
+        seq = before[-1:] + after
+        steps = [abs(b[2] - a[2]) for a, b in zip(seq, seq[1:]) if b[4] == a[4] + 1]
+        print("    %s | %-20s | %-50s | %5s | %.2f / %.2f | %d of %d | %5s | %s" % (
             clock, label, shown, "%.2f" % before[-1][2] if before else "-", max(anims), sum(anims) / len(anims),
-            sum(1 for a in anims if a > 0.25), len(anims), "%s/%s" % m2.groups() if m2 else "-"))
+            sum(1 for a in anims if a > 0.25), len(anims), "%.3f" % max(steps) if steps else "-",
+            "%s/%s" % m2.groups() if m2 else "-"))
+    jumps = [line for line in open(path, encoding="utf-8", errors="replace") if "[AchillesTendon] POSE JUMP" in line]
+    print("  POSE JUMP lines (animated hips more than 0.12 m in one frame): %d" % len(jumps))
+    for line in jumps[:20]:
+        print("    " + line[11:23] + " " + line.split("POSE JUMP | ", 1)[1].rstrip())
 
 
 def stagger_times(path):

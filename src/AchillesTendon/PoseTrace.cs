@@ -22,6 +22,18 @@ namespace AchillesTendon
             public float Until;
         }
 
+        // POSE JUMP: each crawler's animated hips in the last frame (PoseJumpRules), sampled every frame with Debug Logging,
+        // so the first frame of a FRAME window (a switch) is compared with the frame before it.
+        private sealed class Sample
+        {
+            public int Frame = -1;
+            public float Anim;
+            public bool Up;
+        }
+
+        private readonly Dictionary<Creature, Sample> samples = new Dictionary<Creature, Sample>();
+        private readonly List<Creature> sampleScratch = new List<Creature>();
+
         private readonly Dictionary<Creature, Window> windows = new Dictionary<Creature, Window>();
         private readonly List<Creature> scratch = new List<Creature>();
 
@@ -42,8 +54,10 @@ namespace AchillesTendon
             windows[creature] = new Window { Event = what, Start = now, Until = now + seconds };
         }
 
-        public void LateUpdate()
+        /// <param name="crawlers">The crawlers checked for a POSE JUMP this frame.</param>
+        public void LateUpdate(IEnumerable<Creature> crawlers)
         {
+            CheckJumps(crawlers);
             if (windows.Count == 0)
             {
                 return;
@@ -63,9 +77,61 @@ namespace AchillesTendon
             }
         }
 
+        // POSE JUMP: the animated hips of a crawler up in its pose moved more than PoseJumpRules.MaxHipsStep in one frame.
+        // Debug Logging only: one transform read per crawler and frame.
+        private void CheckJumps(IEnumerable<Creature> crawlers)
+        {
+            if (!ModOptions.DebugLogging)
+            {
+                samples.Clear();
+                return;
+            }
+            var frame = Time.frameCount;
+            foreach (var creature in crawlers)
+            {
+                var root = creature != null ? creature.ragdoll.rootPart : null;
+                if (root == null || root.bone == null || root.bone.animation == null)
+                {
+                    continue;
+                }
+                if (!samples.TryGetValue(creature, out var last))
+                {
+                    last = new Sample();
+                    samples[creature] = last;
+                }
+                var anim = root.bone.animation.position.y - creature.transform.position.y;
+                var up = creature.state == Creature.State.Alive && creature.ragdoll.state == Ragdoll.State.Standing;
+                if (PoseJumpRules.IsJump(last.Frame, last.Anim, last.Up, frame, anim, up))
+                {
+                    var ci = CultureInfo.InvariantCulture;
+                    ModLog.Info("POSE JUMP | " + GameAdapters.Label(creature)
+                        + " | " + (windows.TryGetValue(creature, out var window) ? window.Event : "-") + " f=" + frame
+                        + " | animated hips " + last.Anim.ToString("0.000", ci) + " -> " + anim.ToString("0.000", ci)
+                        + " m in one frame (more than " + PoseJumpRules.MaxHipsStep.ToString("0.00", ci) + ")");
+                }
+                last.Frame = frame;
+                last.Anim = anim;
+                last.Up = up;
+            }
+            // Creatures no longer passed in (released, dead, pooled) are dropped.
+            sampleScratch.Clear();
+            foreach (var pair in samples)
+            {
+                if (pair.Key == null || pair.Value.Frame != frame)
+                {
+                    sampleScratch.Add(pair.Key);
+                }
+            }
+            foreach (var creature in sampleScratch)
+            {
+                samples.Remove(creature);
+            }
+        }
+
         public void Clear()
         {
             windows.Clear();
+            samples.Clear();
         }
 
         private static string Line(Creature creature, Window window, float now)

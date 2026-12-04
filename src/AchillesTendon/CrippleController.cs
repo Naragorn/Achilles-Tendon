@@ -31,6 +31,9 @@ namespace AchillesTendon
         // Crawlers pick a weapon up by reaching, not with the game's standing pickup clip (GroundPickupRules).
         private readonly GroundPickup groundPickup = new GroundPickup();
 
+        // Sitting crawlers lie back where the game's low moving tree kneels upright (SitClipRules).
+        private readonly SitClip sitClip = new SitClip();
+
         // Crawl Turn Speed: crawling NPCs whose locomotion.turnSpeed we lowered, with the game's value.
         private readonly Dictionary<Creature, float> turnSpeedBefore = new Dictionary<Creature, float>();
 
@@ -72,6 +75,9 @@ namespace AchillesTendon
         private readonly Dictionary<Creature, float> stoppedAt = new Dictionary<Creature, float>();
         private readonly Dictionary<Creature, UnityEngine.Vector2> lastCrawlDirection = new Dictionary<Creature, UnityEngine.Vector2>();
         private readonly Dictionary<Creature, string> gaitShown = new Dictionary<Creature, string>();
+
+        // The Speed/Strafe each sitting crawler's gait wrote last frame (CrawlGaitRules.ThroughBand).
+        private readonly Dictionary<Creature, UnityEngine.Vector2> gaitWritten = new Dictionary<Creature, UnityEngine.Vector2>();
 
         // Kneelers whose fall-forward clip still holds the body standing (FallForwardRules).
         private sealed class Fall
@@ -315,7 +321,7 @@ namespace AchillesTendon
         /// <summary>After the animator ran: the FRAME lines of Debug Logging.</summary>
         public void LateUpdate()
         {
-            trace.LateUpdate();
+            trace.LateUpdate(crawling);
         }
 
         /// <summary>
@@ -375,6 +381,7 @@ namespace AchillesTendon
             // Put back, not only forgotten: creatures are pooled, the next spawn must block as the game wants.
             RestoreDefense(creature);
             groundPickup.Release(creature);
+            sitClip.Release(creature);
             turnSpeedBefore.Remove(creature);
             gaitMoving.Remove(creature);
             lastPoseLog.Remove(creature);
@@ -382,6 +389,7 @@ namespace AchillesTendon
             returning.Remove(creature);
             stoppedAt.Remove(creature);
             lastCrawlDirection.Remove(creature);
+            gaitWritten.Remove(creature);
             gaitShown.Remove(creature);
             grabSeen.Remove(creature);
             falls.Remove(creature);
@@ -466,6 +474,7 @@ namespace AchillesTendon
             creature.locomotion.SetAllSpeedModifiers(this, down ? 0f : ModOptions.CrawlSpeed * speedFactor);
             creature.ragdoll.forcePhysic.Add(this);
             crawling.Add(creature);
+            sitClip.Guard(creature, SitClipRules.Wants(crawling: true, kneeler: kneel.Contains(creature)));
             SteadyGait(creature, down);
             if (!down)
             {
@@ -510,8 +519,7 @@ namespace AchillesTendon
                 gaitMoving.Add(creature);
                 stoppedAt.Remove(creature);
                 lastCrawlDirection.Remove(creature);
-                animator.SetFloat(Creature.hashSpeed, 0f);
-                animator.SetFloat(Creature.hashStrafe, 0f);
+                WriteGait(creature, 0f, 0f, throughBand: false);
                 ShowGait(creature, "sitting", raw);
                 return;
             }
@@ -519,8 +527,9 @@ namespace AchillesTendon
             {
                 gaitMoving.Add(creature);
                 stoppedAt.Remove(creature);
-                // The game's own (damped) values this frame: the direction a pause holds.
-                lastCrawlDirection[creature] = new UnityEngine.Vector2(animator.GetFloat(Creature.hashSpeed), animator.GetFloat(Creature.hashStrafe));
+                // The game's own (damped) values this frame, slowed only across the band to the lying pose: the direction
+                // a pause holds.
+                lastCrawlDirection[creature] = WriteGait(creature, animator.GetFloat(Creature.hashSpeed), animator.GetFloat(Creature.hashStrafe), throughBand: true);
                 ShowGait(creature, "crawling", raw);
                 return;
             }
@@ -535,26 +544,40 @@ namespace AchillesTendon
             var since = stoppedAt.TryGetValue(creature, out var at) ? UnityEngine.Time.time - at : float.PositiveInfinity;
             if (still || !lastCrawlDirection.TryGetValue(creature, out var direction))
             {
-                SitStill(creature, "sitting", raw);
+                // Knocked over or on its way back: at once (the return resets the animator, Ragdoll.SetState).
+                WriteGait(creature, 0f, 0f, throughBand: !still);
+                ShowGait(creature, "sitting", raw);
                 return;
             }
             var stop = CrawlGaitRules.StopFor(since, ModOptions.SitDownDelay, direction.x, direction.y);
             if (stop == CrawlStop.HoldOnAllFours)
             {
                 var hold = CrawlGaitRules.HoldGait();
-                animator.SetFloat(Creature.hashSpeed, hold.Speed);
-                animator.SetFloat(Creature.hashStrafe, hold.Strafe);
+                WriteGait(creature, hold.Speed, hold.Strafe, throughBand: true);
                 ShowGait(creature, "pausing on all fours after a forward crawl", raw, direction);
                 return;
             }
-            SitStill(creature, stop == CrawlStop.SitAtOnce ? "sitting at once after a backward or sideways crawl" : "sitting after Sit Down Delay", raw, direction);
+            // v0.8.27: the stop slides Speed/Strafe to 0 over the game's damping time instead of in one frame, which showed
+            // the tree's (0, 0) sample at full weight for a frame (CrawlGaitRules.SitGait).
+            var sit = CrawlGaitRules.SitGait(CrawlGaitRules.SitFrom(stop, since, ModOptions.SitDownDelay, direction.x, direction.y), creature.animationDampTime);
+            WriteGait(creature, sit.Speed, sit.Strafe, throughBand: true);
+            ShowGait(creature, stop == CrawlStop.SitAtOnce ? "sitting at once after a backward or sideways crawl" : "sitting after Sit Down Delay", raw, direction);
         }
 
-        private void SitStill(Creature creature, string shown, UnityEngine.Vector2 raw, UnityEngine.Vector2? lastCrawl = null)
+        // A sitting crawler's Speed/Strafe for this frame. throughBand: across the low tree's band between the Crawling
+        // sample and the lying pose the values move no faster than the game's damping time allows (ThroughBand).
+        private UnityEngine.Vector2 WriteGait(Creature creature, float speed, float strafe, bool throughBand)
         {
-            creature.animator.SetFloat(Creature.hashSpeed, 0f);
-            creature.animator.SetFloat(Creature.hashStrafe, 0f);
-            ShowGait(creature, shown, raw, lastCrawl);
+            var gait = new CrawlGait { Speed = speed, Strafe = strafe };
+            if (throughBand && gaitWritten.TryGetValue(creature, out var last))
+            {
+                gait = CrawlGaitRules.ThroughBand(last.x, last.y, speed, strafe, UnityEngine.Time.deltaTime, creature.animationDampTime);
+            }
+            creature.animator.SetFloat(Creature.hashSpeed, gait.Speed);
+            creature.animator.SetFloat(Creature.hashStrafe, gait.Strafe);
+            var written = new UnityEngine.Vector2(gait.Speed, gait.Strafe);
+            gaitWritten[creature] = written;
+            return written;
         }
 
         // GAIT lines (Debug Logging) and a FRAME window on every change of the pose a crawler shows.
@@ -920,6 +943,7 @@ namespace AchillesTendon
                 + " turn=" + creature.currentLocomotion.angularSpeed.ToString("0.0", ci) + " deg/s"
                 + " raw speed=" + RawGait(creature).x.ToString("0.00", ci) + " strafe=" + RawGait(creature).y.ToString("0.00", ci)
                 + " gait=" + (gaitMoving.Contains(creature) ? "moving" : "still")
+                + " still pose=" + SitClip.Current(creature)
                 + " | state=" + creature.state + " ragdoll=" + creature.ragdoll.state
                 + " grab=" + GrabTraceRules.Label(GrabTraceRules.HoldOf(creature.ragdoll.isGrabbed, creature.ragdoll.isTkGrabbed)));
             ModLog.Verbose("CRAWL BODY | " + GameAdapters.Label(creature) + " | " + BodySupport(creature, ci));
@@ -1498,6 +1522,7 @@ namespace AchillesTendon
             RestoreTurnSpeed(creature);
             creature.ragdoll.forcePhysic.Remove(this);
             gaitMoving.Remove(creature);
+            gaitWritten.Remove(creature);
             if (meleeBefore.TryGetValue(creature, out var enabled))
             {
                 var melee = Melee(creature);
@@ -1509,6 +1534,7 @@ namespace AchillesTendon
             }
             RestoreDefense(creature);
             groundPickup.Release(creature);
+            sitClip.Release(creature);
         }
 
         // The controller instance is the modifier key, so only its own hold is removed.

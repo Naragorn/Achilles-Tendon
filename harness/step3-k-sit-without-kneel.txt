@@ -1,0 +1,114 @@
+# Step 3, regression (v0.8.27): a crawler that stops crawling sits down without kneeling up for a frame.
+# Windows headset run 2026-12-04 (v0.8.26, Player.log 12:59-13:16): at every sit-down after a crawl the animated hips
+# jumped from 0.08-0.28 m to 0.41 m in one frame (the upright kneel) and sank back over 0.1 s; the animated weapon hand
+# jumped 0.46 m (13:14:35.361). Cause: the crawl wrote Speed/Strafe 0 in one frame while the animator was still in
+# its Moving state, whose low blend tree has the upright kneel (Crouch_Idle) at (0, 0), so the Moving -> Idle
+# crossfade started from 100 % kneel. Since v0.8.27 a sitting crawler's own override controller plays the lying pose
+# (Laying) in that sample (SIT CLIP) and the stop slides Speed/Strafe to 0 over the game's damping time.
+# POSE JUMP (Debug Logging): a crawler's animated hips moved more than 0.12 m in one frame (PoseJumpRules).
+# Red run 20261204-145806 (v0.8.26 + POSE JUMP): 3 of 3 sit-downs after a backward or sideways crawl jumped
+# 0.09-0.17 -> 0.39 m in one frame.
+# Red on v0.8.26 (with the POSE JUMP instrument): POSE JUMP lines at the sit-downs.
+# Numbers: tools/crawler-reactions.py <run>/step3-k-sit-without-kneel/Player.log, section "gait switches".
+# The AI decides when and where it crawls; the player walks around it so that it crawls in bursts.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Ground Attack Chance" 1
+set-option AchillesTendon "Ground Attack Range" 4
+set-option AchillesTendon "Ground Attack Interval" 2
+set-option AchillesTendon "Screaming" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Crawl Animation" true
+set-option AchillesTendon "Sit Down Delay" 1.5
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# Case A: clutching its chest (Injured 1, the idle pose LayingInjured), sword in hand (1handed: 0.1 s crossfade).
+set-option AchillesTendon "Clutch Chest Chance" 1
+spawn-npc HumanMale distance=3 angle=30 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+expect-log clutching chest
+expect-log Crouch_Idle -> Laying
+# The collapse itself drops the animated pose from standing in one frame (the cut, wanted); the checks start after it.
+wait 1
+mark
+record-start sit-clutch fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+await-log 20 | crawling | raw
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 4
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 4
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 6
+record-stop
+expect-log sitting at once after a backward or sideways crawl
+expect-no-log POSE JUMP
+expect-npc state Alive within=0.1
+hit-npc Head type=Pierce damage=500
+wait 2
+
+# Case B: lying back (Injured 0, the idle pose Laying), sword in hand; its ground swings rewrite the game's own
+# clip overrides (Creature.UpdateOverrideClip -> ApplyOverrides), which must leave the sit clip in place.
+set-option AchillesTendon "Clutch Chest Chance" 0
+turn-player 180
+spawn-npc HumanMale distance=3 angle=-30 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+expect-log lying back
+expect-log Crouch_Idle -> Laying
+# The collapse itself drops the animated pose from standing in one frame (the cut, wanted); the checks start after it.
+wait 1
+mark
+record-start sit-lying fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+await-log 20 | crawling | raw
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 4
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 4
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 6
+record-stop
+expect-log sitting at once after a backward or sideways crawl
+expect-no-log POSE JUMP
+expect-npc state Alive within=0.1
+expect-no-log Exception
+
+set-option AchillesTendon "Bleed-Out Enabled" true
+set-option AchillesTendon "Screaming" true
+set-option AchillesTendon "Clutch Chest Chance" 0.5
+set-option AchillesTendon "Ground Attack Range" 1.8
+set-option AchillesTendon "Ground Attack Interval" 3
+set-option AchillesTendon "Ground Attack Chance" 0.75
+quit

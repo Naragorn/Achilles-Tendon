@@ -18,6 +18,16 @@ namespace AchillesTendon.Logic
         public float Strafe;
     }
 
+    /// <summary>Where a sitting-down crawler's slide of Speed/Strafe to 0 starts (CrawlGaitRules.SitFrom).</summary>
+    public struct SitFade
+    {
+        public float Speed;
+        public float Strafe;
+
+        /// <summary>Seconds since the slide started.</summary>
+        public float Since;
+    }
+
     /// <summary>A crawler that stopped crawling (CrawlGaitRules.StopFor).</summary>
     public enum CrawlStop
     {
@@ -92,6 +102,87 @@ namespace AchillesTendon.Logic
         public static CrawlGait HoldGait()
         {
             return new CrawlGait { Speed = 0.16f, Strafe = 0f };
+        }
+
+        /// <summary>
+        /// Below this the slide to 0 ends at 0 (SitGait): far under the animator's Moving -> Idle line at 0.1.
+        /// </summary>
+        public const float SitSettledBelow = 0.01f;
+
+        /// <summary>
+        /// Where the slide to 0 starts when a crawler sits down: after a backward or sideways crawl at the last crawl
+        /// frame's values, from the moment it stopped; after the Sit Down Delay hold at the hold's values, from the end of
+        /// the delay. The hold itself does not slide (Since 0: the hold's values).
+        /// </summary>
+        public static SitFade SitFrom(CrawlStop stop, float sinceStopped, float sitDownDelay, float lastSpeed, float lastStrafe)
+        {
+            switch (stop)
+            {
+                case CrawlStop.SitAtOnce:
+                    return new SitFade { Speed = lastSpeed, Strafe = lastStrafe, Since = sinceStopped };
+                case CrawlStop.SitAfterDelay:
+                    var hold = HoldGait();
+                    return new SitFade { Speed = hold.Speed, Strafe = hold.Strafe, Since = sinceStopped - sitDownDelay };
+                default:
+                    var held = HoldGait();
+                    return new SitFade { Speed = held.Speed, Strafe = held.Strafe, Since = 0f };
+            }
+        }
+
+        /// <summary>
+        /// v0.8.27 (Windows run 2026-12-04): Speed/Strafe for a crawler sitting down. They slide to 0 over the game's own
+        /// damping time (Creature.animationDampTime, 0.1 s, the time the game's locomotion damps them with) instead of
+        /// jumping there in one frame: in the frame they jumped, the animator was still in its Moving state and showed the
+        /// tree's (0, 0) sample at full weight before it faded into sitting (animated hips 0.08 -> 0.41 m in one frame).
+        /// The animator itself fades Moving -> Idle once both are below 0.1. No damping time: 0 at once.
+        /// </summary>
+        public static CrawlGait SitGait(SitFade from, float dampTime)
+        {
+            if (dampTime <= 0f)
+            {
+                return new CrawlGait();
+            }
+            var left = (float)Math.Exp(-Math.Max(0f, from.Since) / dampTime);
+            var speed = from.Speed * left;
+            var strafe = from.Strafe * left;
+            if (Math.Max(Math.Abs(speed), Math.Abs(strafe)) < SitSettledBelow)
+            {
+                return new CrawlGait();
+            }
+            return new CrawlGait { Speed = speed, Strafe = strafe };
+        }
+
+        /// <summary>
+        /// v0.8.27: how a sitting crawler's Speed/Strafe may move inside the low tree's band between its still pose (0, 0)
+        /// and the Crawling sample (0.156). Since the still pose lies on the back (SitClipRules), that band spans face down
+        /// on all fours (animated hips 0.40 m) and lying back (0.11 m); the game damps the values across it in 1-3 frames
+        /// (a crawl reversal after the Sit Down Delay hold: hips 0.40 -> 0.20 -> 0.07 m in two frames, harness run
+        /// 20261204-145923). Inside the band, or entering or leaving it, the values move at most CrawlingSample per damping
+        /// time (Creature.animationDampTime, 0.1 s), so the band takes at least that long, the game's own crossfade time.
+        /// Outside the band (both values beyond the sample in max-norm) the written values pass unchanged. No damping time
+        /// or no last value: unchanged.
+        /// </summary>
+        public static CrawlGait ThroughBand(float lastSpeed, float lastStrafe, float speed, float strafe, float deltaTime, float dampTime)
+        {
+            var target = new CrawlGait { Speed = speed, Strafe = strafe };
+            if (dampTime <= 0f || deltaTime < 0f)
+            {
+                return target;
+            }
+            var lastOutside = Math.Max(Math.Abs(lastSpeed), Math.Abs(lastStrafe)) >= CrawlingSample;
+            var outside = Math.Max(Math.Abs(speed), Math.Abs(strafe)) >= CrawlingSample;
+            if (lastOutside && outside && Math.Sign(lastSpeed) == Math.Sign(speed))
+            {
+                return target;
+            }
+            var step = CrawlingSample / dampTime * deltaTime;
+            var change = Math.Max(Math.Abs(speed - lastSpeed), Math.Abs(strafe - lastStrafe));
+            if (change <= step)
+            {
+                return target;
+            }
+            var share = step / change;
+            return new CrawlGait { Speed = lastSpeed + (speed - lastSpeed) * share, Strafe = lastStrafe + (strafe - lastStrafe) * share };
         }
 
         /// <summary>Crawl Animation: off in v0.8.20 (Nadi 2026-12-02: the crawl looked like swimming on the ground), on again
