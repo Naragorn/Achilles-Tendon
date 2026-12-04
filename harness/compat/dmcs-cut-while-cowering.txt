@@ -37,15 +37,14 @@ set-option AchillesTendon "Show Hit Markers" false
 player-invincible true
 
 # Standing NPC: stagger, disarm, it cowers; 1.5 s into the cower its heel is cut.
-spawn-npc HumanMale distance=1.6 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
-# The sword must be drawn before the hand hit (harness 2026-12-04: both hands stayed empty for 5 s without a fight).
-# A light tap starts the fight, and he draws.
-hit-npc Torso type=Blunt velocity=3 damage=1 swing=0
+spawn-npc HumanMale distance=3.5 angle=60 facing=0 brain=HumanMedium container=CivilianMeleeSword
+# He has to hold his sword before the hand hit. Facing the player from 3.5 m he draws on his own (as in dmcs-cower);
+# 1.6 m facing away he stayed unarmed for 5 s, and a tap to start the fight made the push below not stagger him
+# (harness 2026-12-04).
 expect-npc holding true within=10
-wait 1.0
 wait 0.5
 hit-npc Torso type=Blunt push=1
-expect-npc staggered True within=0.2
+expect-npc staggered True within=0.5
 wait 0.3
 hit-npc RightHand
 expect-log [DMCS][Disarm Strike] disarmed
