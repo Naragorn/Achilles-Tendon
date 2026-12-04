@@ -57,7 +57,7 @@ namespace AchillesTendon
         [ModOptionSlider]
         public static float LieFlatChance = OptionSpecs.LieFlatChance.Default;
 
-        [ModOption("Kneel Chance", "Share of crawling NPCs that fall forward onto their knees and fight on kneeling upright; the others sit down and crawl on their back. Rolled once per NPC when its tendon is cut, so a change applies to the next cut.", nameof(KneelChanceValues))]
+        [ModOption("Kneel Chance", "Share of crawling NPCs that fall forward onto their knees and fight on kneeling upright. Off by default: with a cut heel nobody can kneel. The others sit down and crawl on their back. Applies to the next cut.", nameof(KneelChanceValues))]
         [ModOptionCategory(TendonCategory, 0)]
         [ModOptionOrder(5)]
         [ModOptionSlider]
@@ -179,7 +179,7 @@ namespace AchillesTendon
         [ModOptionSlider]
         public static float CrawlStopSpeed = OptionSpecs.CrawlStopSpeed.Default;
 
-        [ModOption("Sit Down Delay", "How long a crawling NPC holds its crawl pose after it stops, before it sits down. 0 = at once.", nameof(SitDownDelayValues))]
+        [ModOption("Sit Down Delay", "After crawling forward, how long an NPC stays on all fours when it stops, before it sits down. After crawling backward or sideways it sits down at once. 0 = always at once.", nameof(SitDownDelayValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
         [ModOptionOrder(7)]
         [ModOptionSlider]

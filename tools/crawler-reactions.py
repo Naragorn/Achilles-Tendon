@@ -11,6 +11,12 @@ is probe D). A crawler sits or kneels with animated hips at
 0.1-0.4 m; standing is about 0.9 m. The "hit Head" rows are the probes' kills (the dying clip rises too) and the
 "hit LeftFoot" rows the next cut (creature labels are reused by the game's pool).
 
+Then, per GAIT line (a crawler starts crawling, pauses or sits; harness/probe/crawl-pauses.txt): the animated hips just
+before it, the highest and the mean in the second after it (cut short by its next GAIT line), how many frames were above
+0.25 m, and the animator's Speed/Strafe in its first frame. Reference values from the Windows run of 2026-12-03 (v0.8.24):
+sitting 0.09-0.13 m, crawling backward 0.07-0.15 m, forward on all fours 0.27-0.31 m, the upright kneel (Crouch_Idle at
+Speed 0) 0.41 m; the old pause hold at Speed 0.12 0.25-0.41 m for the whole pause.
+
 Usage: tools/crawler-reactions.py artifacts/harness/<run>/<scenario>/Player.log [...]"""
 import re
 import sys
@@ -25,6 +31,8 @@ STEP = re.compile(r"\[BasHarness\] STEP \d+/\d+ PASS line (\d+): (.*?) -- ")
 EXTRA = re.compile(r"stagger=(\w+) hit=(\w+) busy=(\w+) cower=(\w+)")
 SPEED = re.compile(r"speed=([\-\d.]+)")
 FB = re.compile(r"fb=(\S+)")
+GAIT = re.compile(r"\[AchillesTendon\] GAIT \| (\S+ #-?\d+) \| (.*?) \| raw")
+INPUT = re.compile(r"speed=([\-\d.]+) strafe=([\-\d.]+)")
 
 
 def ts(line):
@@ -112,6 +120,39 @@ def analyse(path):
                       else "still %s at +%.2f s (end of its FRAME lines)" % (staggers[-1][1], staggers[-1][0] - t)))
 
 
+def gait_switches(path):
+    """Animated hips around every GAIT line: does a pause or a sit-down lift the crawler (the upright kneel)?"""
+    frames = []
+    gaits = []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        t = ts(line)
+        if t is None:
+            continue
+        m = FRAME.search(line)
+        if m:
+            frames.append((t, m.group(1), float(m.group(9)), m.group(10)))
+            continue
+        m = GAIT.search(line)
+        if m:
+            gaits.append((t, m.group(1), m.group(2), line[11:23]))
+    if not gaits:
+        return
+    print("  gait switches: time | npc | shown | anim before | max / mean anim in 1 s | frames > 0.25 m | animator speed/strafe")
+    for i, (t, label, shown, clock) in enumerate(gaits):
+        end = next((g[0] for g in gaits[i + 1:] if g[1] == label), t + 1.0)
+        mine = [f for f in frames if f[1] == label]
+        before = [f for f in mine if t - 0.3 <= f[0] < t]
+        after = [f for f in mine if t <= f[0] < min(end, t + 1.0)]
+        if not after:
+            print("    %s | %-20s | %-50s | no FRAME lines" % (clock, label, shown))
+            continue
+        anims = [f[2] for f in after]
+        m2 = INPUT.search(after[0][3])
+        print("    %s | %-20s | %-50s | %5s | %.2f / %.2f | %d of %d | %s" % (
+            clock, label, shown, "%.2f" % before[-1][2] if before else "-", max(anims), sum(anims) / len(anims),
+            sum(1 for a in anims if a > 0.25), len(anims), "%s/%s" % m2.groups() if m2 else "-"))
+
+
 def stagger_times(path):
     """From each hit-npc step to the next "expect-npc stagger None" step (none in between: no row)."""
     hit = None
@@ -136,3 +177,4 @@ def stagger_times(path):
 for p in sys.argv[1:]:
     analyse(p)
     stagger_times(p)
+    gait_switches(p)

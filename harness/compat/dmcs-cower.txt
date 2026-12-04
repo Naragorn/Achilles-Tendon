@@ -56,7 +56,7 @@ hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
 expect-npc state Dead within=3
 
 press DMCS "Reset To Defaults"
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 set-option AchillesTendon "Lie Flat Chance" 0.05
 set-option AchillesTendon "Clutch Chest Chance" 0.5
 set-option AchillesTendon "Ground Attacks" true

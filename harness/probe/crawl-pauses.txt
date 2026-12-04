@@ -1,0 +1,72 @@
+# Probe (v0.8.26, not in the default run, written and not run yet): a crawler never kneels upright when it pauses.
+# Windows headset run 2026-12-03 (v0.8.24): every pause between crawl bursts held the last crawl direction at
+# Speed 0.12, which in the game's low moving blend tree mixes in its centre sample Crouch_Idle, an upright kneel
+# (Human controller: Crouch_Idle (0,0), Crawling (0,0.156), CrawlBackwards (0,-0.521)). Animated hips rose from
+# 0.08-0.12 to 0.25-0.41 m for the whole pause (35 pauses in two runs, 33 after a backward or sideways crawl).
+# Since v0.8.26 a crawler sits down at once after a backward or sideways crawl, and after a forward crawl it stays on
+# all fours (the Crawling clip itself) for Sit Down Delay.
+#
+# Red on v0.8.25: no "sitting at once" GAIT line, and "pausing in its crawl pose" after backward/sideways crawls.
+# Numbers: tools/crawler-reactions.py <run>/crawl-pauses/Player.log, section "gait switches". Expected on v0.8.26:
+#   - "sitting at once after a backward or sideways crawl": mean anim hips in the second after it 0.09-0.15 m; the
+#     frames above 0.25 m only in the animator's own crossfade from the crawl into sitting (0.1 s with a sword
+#     or shield, 0.25 s unarmed or dual wield: at most 9 or 23 frames at 90 fps), not for the whole pause.
+#   - "pausing on all fours after a forward crawl" (only if the AI crawls forward): 0.27-0.31 m (on all fours),
+#     not 0.41 m (the kneel).
+# The AI decides when and where it crawls; the player moves around it so that it crawls in bursts.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Screaming" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Crawl Animation" true
+set-option AchillesTendon "Sit Down Delay" 1.5
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+spawn-npc HumanMale distance=3 angle=30 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+expect-log | sit (roll
+record-start pauses fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+
+# Let it crawl in bursts: it circles and follows the player.
+await-log 20 | crawling | raw
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 4
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 4
+turn-player 90
+run 0
+wait 1
+stop-run
+wait 6
+record-stop
+
+# The pause after a backward or sideways crawl sits at once; the old hold never shows.
+expect-log sitting at once after a backward or sideways crawl
+expect-no-log pausing in its crawl pose
+expect-npc state Alive within=0.1
+expect-no-log Exception
+
+set-option AchillesTendon "Bleed-Out Enabled" true
+set-option AchillesTendon "Screaming" true
+set-option AchillesTendon "Ground Attacks" true
+quit

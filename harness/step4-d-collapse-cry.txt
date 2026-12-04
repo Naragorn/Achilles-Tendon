@@ -64,7 +64,7 @@ expect-log | dialog=death | Success
 expect-no-log Exception
 
 set-option AchillesTendon "Lie Flat Chance" 0.05
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 set-option AchillesTendon "Bleed-Out Enabled" true
 set-option AchillesTendon "Ground Attacks" true
 set-option AchillesTendon "Scream Interval" 6

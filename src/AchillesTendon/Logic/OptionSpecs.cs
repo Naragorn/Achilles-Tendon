@@ -109,7 +109,7 @@ namespace AchillesTendon.Logic
             new FloatOptionSpec("Lie Flat Chance", 0f, 1f, 0.05f, 0.05f, OptionUnit.Percent);
 
         public static readonly FloatOptionSpec KneelChance =
-            new FloatOptionSpec("Kneel Chance", 0f, 1f, 0.05f, 0.3f, OptionUnit.Percent);
+            new FloatOptionSpec("Kneel Chance", 0f, 1f, 0.05f, 0f, OptionUnit.Percent); // Nadi 2026-12-04: 0 % (was 30 %); a cut heel cannot kneel
 
         // Sitting crawlers only: the game's idle pose LayingInjured (Injured = 1, clutches the chest) or
         // Laying (Injured = 0); 50 % each (Nadi, 2026-11-24: "wir würfeln 50% zwischen beiden lying").

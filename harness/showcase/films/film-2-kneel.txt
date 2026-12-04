@@ -38,6 +38,6 @@ record-start khunt fps=30 width=960 height=540 views=npc,side distance=2.4 rise=
 await-log 20 [AchillesTendon] GROUND ATTACK | HumanMale
 wait 4
 record-stop
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 expect-no-log Exception
 quit

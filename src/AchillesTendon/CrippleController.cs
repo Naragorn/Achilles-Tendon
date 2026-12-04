@@ -530,24 +530,36 @@ namespace AchillesTendon
                 stoppedAt[creature] = UnityEngine.Time.time;
             }
             // Sit Down Delay: the AI crawls in bursts, and a crawler that sat down in every pause went knees -> seat ->
-            // knees within half a second (Nadi 2026-11-30). A pause holds the crawl pose; only a longer stop sits down.
+            // knees within half a second (Nadi 2026-11-30). A pause after a forward crawl holds the Crawling clip; after a
+            // backward or sideways crawl it sits at once, since any hold there mixes in the upright kneel (v0.8.26).
             var since = stoppedAt.TryGetValue(creature, out var at) ? UnityEngine.Time.time - at : float.PositiveInfinity;
-            if (!still && lastCrawlDirection.TryGetValue(creature, out var direction)
-                && CrawlGaitRules.HoldsCrawlPose(false, since, ModOptions.SitDownDelay))
+            if (still || !lastCrawlDirection.TryGetValue(creature, out var direction))
             {
-                var hold = CrawlGaitRules.HoldGait(direction.x, direction.y);
-                animator.SetFloat(Creature.hashSpeed, hold.Speed);
-                animator.SetFloat(Creature.hashStrafe, hold.Strafe);
-                ShowGait(creature, "pausing in its crawl pose", raw);
+                SitStill(creature, "sitting", raw);
                 return;
             }
-            animator.SetFloat(Creature.hashSpeed, 0f);
-            animator.SetFloat(Creature.hashStrafe, 0f);
-            ShowGait(creature, "sitting", raw);
+            var stop = CrawlGaitRules.StopFor(since, ModOptions.SitDownDelay, direction.x, direction.y);
+            if (stop == CrawlStop.HoldOnAllFours)
+            {
+                var hold = CrawlGaitRules.HoldGait();
+                animator.SetFloat(Creature.hashSpeed, hold.Speed);
+                animator.SetFloat(Creature.hashStrafe, hold.Strafe);
+                ShowGait(creature, "pausing on all fours after a forward crawl", raw, direction);
+                return;
+            }
+            SitStill(creature, stop == CrawlStop.SitAtOnce ? "sitting at once after a backward or sideways crawl" : "sitting after Sit Down Delay", raw, direction);
+        }
+
+        private void SitStill(Creature creature, string shown, UnityEngine.Vector2 raw, UnityEngine.Vector2? lastCrawl = null)
+        {
+            creature.animator.SetFloat(Creature.hashSpeed, 0f);
+            creature.animator.SetFloat(Creature.hashStrafe, 0f);
+            ShowGait(creature, shown, raw, lastCrawl);
         }
 
         // GAIT lines (Debug Logging) and a FRAME window on every change of the pose a crawler shows.
-        private void ShowGait(Creature creature, string shown, UnityEngine.Vector2 raw)
+        // lastCrawl: the animator's Speed/Strafe of the last crawl frame, which decides a stop (CrawlGaitRules.StopFor).
+        private void ShowGait(Creature creature, string shown, UnityEngine.Vector2 raw, UnityEngine.Vector2? lastCrawl = null)
         {
             if (gaitShown.TryGetValue(creature, out var before) && before == shown)
             {
@@ -559,9 +571,13 @@ namespace AchillesTendon
                 // The crawl pose starts sitting (the cut, a return): no switch to show.
                 return;
             }
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
             ModLog.Verbose("GAIT | " + GameAdapters.Label(creature) + " | " + shown
-                + " | raw speed=" + raw.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-                + " strafe=" + raw.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                + " | raw speed=" + raw.x.ToString("0.00", ci)
+                + " strafe=" + raw.y.ToString("0.00", ci)
+                + (lastCrawl.HasValue
+                    ? " | last crawl speed=" + lastCrawl.Value.x.ToString("0.00", ci) + " strafe=" + lastCrawl.Value.y.ToString("0.00", ci)
+                    : string.Empty));
             trace.Watch(creature, "GAIT " + shown.Split(' ')[0], 2f);
         }
 

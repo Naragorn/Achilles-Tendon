@@ -64,7 +64,7 @@ wait 1
 expect-no-log still shown with Show Hit Markers off
 
 set-option AchillesTendon "Hit Marker Duration" 5
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 set-option AchillesTendon "Lie Flat Chance" 0.05
 set-option AchillesTendon "Ground Attacks" true
 set-option AchillesTendon "Bleed-Out Enabled" true

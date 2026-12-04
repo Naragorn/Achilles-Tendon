@@ -20,6 +20,6 @@ expect-log | sit (roll
 wait 15
 screenshot b-sit-15s of=npc distance=3 height=1.5 angle=90
 expect-npc state Alive within=0.1
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 set-option AchillesTendon "Bleed-Out Enabled" true
 quit

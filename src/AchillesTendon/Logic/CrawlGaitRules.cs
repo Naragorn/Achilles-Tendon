@@ -18,6 +18,19 @@ namespace AchillesTendon.Logic
         public float Strafe;
     }
 
+    /// <summary>A crawler that stopped crawling (CrawlGaitRules.StopFor).</summary>
+    public enum CrawlStop
+    {
+        /// <summary>After a forward crawl, within Sit Down Delay: stays on all fours (the Crawling clip).</summary>
+        HoldOnAllFours,
+
+        /// <summary>After a backward or sideways crawl: sits down at once.</summary>
+        SitAtOnce,
+
+        /// <summary>After a forward crawl, once Sit Down Delay is over.</summary>
+        SitAfterDelay,
+    }
+
     public static class CrawlGaitRules
     {
         /// <summary>
@@ -41,24 +54,44 @@ namespace AchillesTendon.Logic
         }
 
         /// <summary>
-        /// Sit Down Delay (Nadi 2026-11-30): a sitting crawler that stops holds its crawl pose this long before it sits down,
-        /// so the AI's short pauses between crawl bursts (median 0.33 s) no longer drop it onto its seat and back.
+        /// Where the Crawling clip sits in the low moving blend trees: (Strafe 0, Speed 0.156) in every Moving state of the
+        /// Human controller (read from animations_assets_all.bundle, game 1.4.0). The other two samples there are
+        /// Crouch_Idle at (0, 0), an upright kneel, and CrawlBackwards at (0, -0.521). At or beyond a sample its clip has
+        /// the full weight; in between, the kneel is mixed in. An engine value, not a tuning value.
         /// </summary>
-        public static bool HoldsCrawlPose(bool moving, float sinceStopped, float sitDownDelay)
+        public const float CrawlingSample = 0.1562029f;
+
+        /// <summary>
+        /// Sit Down Delay (Nadi 2026-11-30): a crawler that stops after crawling forward holds its crawl pose this long
+        /// before it sits down, so the AI's short pauses between crawl bursts (median 0.33 s) do not turn it from face down
+        /// onto its back and over again. After a backward or sideways crawl it sits at once (v0.8.26, Nadi 2026-12-04: a cut
+        /// heel cannot kneel): the low moving tree has no still pose but the upright kneel, and sitting lies on the back as
+        /// the backward crawl does. Forward means the last crawl went more forward than sideways.
+        /// </summary>
+        public static bool HoldsCrawlPose(bool moving, float sinceStopped, float sitDownDelay, float lastSpeed, float lastStrafe)
         {
-            return !moving && sinceStopped < sitDownDelay;
+            return !moving && StopFor(sinceStopped, sitDownDelay, lastSpeed, lastStrafe) == CrawlStop.HoldOnAllFours;
         }
 
-        /// <summary>The held crawl pose: the direction of the last crawl at the animator's slowest crawl (KneelHoldSpeed).</summary>
-        public static CrawlGait HoldGait(float lastSpeed, float lastStrafe)
+        /// <summary>What a crawler that stopped does, and why (the GAIT log line names it).</summary>
+        public static CrawlStop StopFor(float sinceStopped, float sitDownDelay, float lastSpeed, float lastStrafe)
         {
-            var magnitude = Math.Max(Math.Abs(lastSpeed), Math.Abs(lastStrafe));
-            if (magnitude < 1e-6f)
+            var forward = lastSpeed > 0f && lastSpeed > Math.Abs(lastStrafe);
+            if (!forward)
             {
-                return new CrawlGait { Speed = KneelHoldSpeed, Strafe = 0f };
+                return CrawlStop.SitAtOnce;
             }
-            var scale = KneelHoldSpeed / magnitude;
-            return new CrawlGait { Speed = lastSpeed * scale, Strafe = lastStrafe * scale };
+            return sinceStopped < sitDownDelay ? CrawlStop.HoldOnAllFours : CrawlStop.SitAfterDelay;
+        }
+
+        /// <summary>
+        /// The held crawl pose: the Crawling clip itself (face down on all fours), never a blend with the upright kneel. The
+        /// old hold at Speed 0.12 showed the kneel (animated hips 0.41 m against 0.27-0.31 m on the clip, Windows run
+        /// 2026-12-03). The clip keeps moving in place: the Moving states have no speed parameter to freeze it.
+        /// </summary>
+        public static CrawlGait HoldGait()
+        {
+            return new CrawlGait { Speed = 0.16f, Strafe = 0f };
         }
 
         /// <summary>Crawl Animation: off in v0.8.20 (Nadi 2026-12-02: the crawl looked like swimming on the ground), on again

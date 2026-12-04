@@ -51,6 +51,6 @@ expect-log [AchillesTendon] COLLAPSE
 wait 10
 record-stop
 set-option AchillesTendon "Lie Flat Chance" 0.05
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 expect-no-log Exception
 quit

@@ -4,13 +4,13 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Work in progress (v0.8.25).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
+> **Work in progress (v0.8.26).** Everything below passes automated in-game tests but has not been played in a headset yet. Crawling and ground attacks may still look rough.
 
 ## What it does
 
 - **The cut.** Slash or stab the back of an enemy's heel, from behind or the side. A mace, a fist or a kick don't count, and neither do hits from the front. A blade counts with any part of its edge, however the game scores the contact. Held weapons, thrown blades and spells all work.
 - **Instant death.** Half of all cuts kill on the spot. The enemy drops with the game's own death animation, and it counts as your kill.
-- **Down for good.** The survivors cry out with their death sound as they go down and never stand up again, not even for a moment when you hit them. A hit still staggers them: they stop for a moment, as a standing enemy would. Stunned by the Discombobulate skill, they slump where they are with their eyes shut until they come to. Each one rolls its own pose: most sit down and crawl on their back (half of them clutching their chest), some (30 %) fall to their knees and fight on kneeling, and a few (5 %) fall flat and lie still.
+- **Down for good.** The survivors cry out with their death sound as they go down and never stand up again, not even for a moment when you hit them. A hit still staggers them: they stop for a moment, as a standing enemy would. Stunned by the Discombobulate skill, they slump where they are with their eyes shut until they come to. Each one rolls its own pose: most sit down and crawl on their back (half of them clutching their chest), and a few (5 %) fall flat and lie still. Nobody kneels upright: with a cut heel they can't. When they stop crawling they sit down; only after crawling forward do they stay on all fours for a moment.
 - **Slow to turn.** Crawling and kneeling enemies turn toward you at a quarter of the normal speed, so you can circle them.
 - **Still dangerous.** They scream and crawl after you, and most of them (75 %) swing at you when you get close. The rest only crawl and scream. You can't tell which is which.
 - **Bleeding out.** Blood drips from the cut heel, heavier toward the end. They crawl slower, scream less, start gasping and die after 45 seconds. You can finish them sooner as usual.
@@ -38,7 +38,7 @@ After an update, press the reset button on the mod's page. The game saves each o
 | Max Hit Angle | 110° | 30-180° | How far from straight behind you can cut. 0 = only from behind, 90 = side, 180 = anywhere. |
 | Instant Death Chance | 25 % | 0-100 % | Share of cuts that kill on the spot. |
 | Lie Flat Chance | 5 % | 0-100 % | Share of crippled enemies that lie flat instead of crawling. |
-| Kneel Chance | 30 % | 0-100 % | Share of crawlers that kneel and fight on instead. |
+| Kneel Chance | 0 % | 0-100 % | Share of crawlers that kneel upright and fight on instead. Off by default: with a cut heel nobody can kneel. |
 | Crawl Animation | on | | On: moving enemies use the game's crawl animation. Off: they keep kneeling or sitting and shuffle along. |
 | Crawl Speed | x0.3 | x0.05-x1 | Crawling speed compared to walking. |
 | Cut Sound | on | | A cut tendon rings with the game's own kill sound, the one you hear when you cut a throat. Also when the cut kills at once. |
@@ -85,7 +85,7 @@ Fine-tuning most players never need. The defaults are what the mod was tested wi
 | Crawl Body Height | x0.2 | x0-x0.6 | How low the crawling body stays. 0 = flat, 1 = standing. |
 | Crawl Start Speed | 0.4 | 0.1-1 | Speed at which a sitting enemy starts to crawl. |
 | Crawl Stop Speed | 0.1 | 0.05-0.5 | Speed below which a crawler sits down again. |
-| Sit Down Delay | 1.5 s | 0-5 s | How long a crawler stays in its crawl pose after it stops, before it sits down. |
+| Sit Down Delay | 1.5 s | 0-5 s | After crawling forward, how long a crawler stays on all fours when it stops, before it sits down. After crawling backward or sideways it sits down at once. |
 | Leg Strength | x4 | x1-x10 | How firmly the legs follow the crawl animation. |
 | Crawl Turn Speed | 25 % | 10-100 % | How fast crawlers and kneelers turn toward you. 100 % = the game's normal speed. |
 | Crawler Stagger Time | 0.8 s | 0-2 s | How long a hit staggers a crawler. It stops but stays down. 0.8 s is about as long as the game's own stagger. |

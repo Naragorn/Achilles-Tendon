@@ -100,11 +100,22 @@ namespace AchillesTendon.Tests
             Assert.Equal(CrawlGaitRules.KneelHoldSpeed, CrawlGaitRules.KneelGait(moving: true, speed: 0.05f, strafe: 0f).Speed);
         }
 
+        // Nadi 2026-12-04: with a cut heel he cannot kneel at all. The kneeler's pose is the upright kneel (Crouch_Idle),
+        // so no crawler kneels unless the player turns Kneel Chance up.
         [Fact]
-        public void Three_of_ten_crawlers_kneel_by_default()
+        public void No_crawler_kneels_by_default()
         {
-            Assert.Equal(0.3f, OptionSpecs.KneelChance.Default);
-            Assert.Equal("30 %", OptionSpecs.KneelChance.Label(0.3f));
+            Assert.Equal(0f, OptionSpecs.KneelChance.Default);
+            Assert.Equal("0 %", OptionSpecs.KneelChance.Label(0f));
+            Assert.Contains(OptionSpecs.KneelChance.Default, OptionSpecs.KneelChance.Values());
+            Assert.False(Chance.Hits(OptionSpecs.KneelChance.Default, 0f));
+        }
+
+        [Fact]
+        public void A_player_can_still_turn_kneeling_on()
+        {
+            Assert.Equal(1f, OptionSpecs.KneelChance.Max);
+            Assert.True(Chance.Hits(OptionSpecs.KneelChance.Max, 0.99f));
         }
 
         // Nadi 2026-12-02: "entfernen wir die am boden schwimmen animation", and "schwimmend am boden ... im nächsten

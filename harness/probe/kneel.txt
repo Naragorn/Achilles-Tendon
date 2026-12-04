@@ -68,7 +68,7 @@ screenshot b-crawl-4 of=npc distance=2.5 height=0.8 angle=90
 wait 3
 screenshot b-crawl-7 of=npc distance=2.5 height=0.8 angle=45
 
-set-option AchillesTendon "Kneel Chance" 0.3
+set-option AchillesTendon "Kneel Chance" 0
 set-option AchillesTendon "Bleed-Out Enabled" true
 expect-no-log Exception
 quit
