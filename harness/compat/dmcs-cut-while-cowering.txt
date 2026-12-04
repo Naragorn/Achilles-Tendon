@@ -14,15 +14,16 @@ press DMCS "Reset To Defaults"
 set-option DMCS "Debug Logging" true
 set-option DMCS "Adrenaline Enabled" false
 set-option DMCS "Charge Stagger Enabled" false
-set-option DMCS "Disarm Requires Stagger" true
-set-option DMCS "Body Hit Drop" false
+set-option DMCS "Disarm Only When Staggered" true
+set-option DMCS "Body Hit Disarm" false
 set-option DMCS "Disarmed Shock Chance" 0
 set-option DMCS "Disarmed Back Off Chance" 0
 set-option DMCS "Disarmed Cower Chance" 100
 set-option DMCS "Disarmed Cower Time" 5
 set-option AchillesTendon "Achilles Tendon Enabled" true
 set-option AchillesTendon "Instant Death Chance" 0
-set-option AchillesTendon "Max Hit Angle" 110
+# 180 (anywhere): once he fights he faces the player; the angle is not what this scenario tests.
+set-option AchillesTendon "Max Hit Angle" 180
 set-option AchillesTendon "Debug Logging" true
 set-option AchillesTendon "DMCS Adrenaline" false
 set-option AchillesTendon "Bleed-Out Enabled" false
@@ -37,6 +38,11 @@ player-invincible true
 
 # Standing NPC: stagger, disarm, it cowers; 1.5 s into the cower its heel is cut.
 spawn-npc HumanMale distance=1.6 angle=60 facing=180 brain=HumanMedium container=CivilianMeleeSword
+# The sword must be drawn before the hand hit (harness 2026-12-04: both hands stayed empty for 5 s without a fight).
+# A light tap starts the fight, and he draws.
+hit-npc Torso type=Blunt velocity=3 damage=1 swing=0
+expect-npc holding true within=10
+wait 1.0
 wait 0.5
 hit-npc Torso type=Blunt push=1
 expect-npc staggered True within=0.2

@@ -25,7 +25,9 @@ set-option ThroatBalls "Grace Period" 0
 set-option ThroatBalls "Throat Duration" 4
 set-option AchillesTendon "Achilles Tendon Enabled" true
 set-option AchillesTendon "Instant Death Chance" 0
-set-option AchillesTendon "Max Hit Angle" 110
+# 180 (anywhere), not 110: since Throat Balls 0.8.5 a stunned NPC keeps the game's hit reaction, so the hits turn him
+# (harness 2026-12-04: heel cuts at 136.9 and 172.2 deg from behind). The angle is not what this scenario tests.
+set-option AchillesTendon "Max Hit Angle" 180
 set-option AchillesTendon "Debug Logging" true
 set-option AchillesTendon "DMCS Adrenaline" false
 set-option AchillesTendon "Bleed-Out Enabled" false
