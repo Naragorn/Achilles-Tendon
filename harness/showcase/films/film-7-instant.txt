@@ -1,0 +1,25 @@
+# Films 7: instant death (Nexus page). A fighter cut from behind with Instant Death Chance at 100 %
+# drops with the game's own dying animation. Same cut as harness/step3-h-instant-death.txt case 2,
+# filmed with sound (tools/film-with-sound.sh).
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+set-option AchillesTendon "Instant Death Chance" 1
+player-invincible true
+spawn-npc HumanMale distance=3.5 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 1
+record-start instant fps=30 width=1920 height=1080 views=npc distance=2.6 rise=1.0 angle=90
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash by=held item=SwordShortCommon
+expect-log [AchillesTendon] INSTANT DEATH
+expect-npc state Dead within=1
+wait 5
+record-stop
+set-option AchillesTendon "Instant Death Chance" 0.25
+expect-no-log Exception
+quit

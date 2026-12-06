@@ -28,7 +28,7 @@ set-option AchillesTendon "Lie Flat Chance" 0
 set-option AchillesTendon "Kneel Chance" 0
 spawn-npc HumanMale distance=2 facing=180 brain=HumanDummy
 wait 1
-record-start rules fps=30 width=960 height=540 views=npc distance=1.8 rise=0.6 angle=130
+record-start rules fps=30 width=1920 height=1080 views=npc distance=1.8 rise=0.6 angle=130
 wait 1
 mark
 hit-npc LeftFoot type=Blunt

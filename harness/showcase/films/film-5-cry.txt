@@ -23,7 +23,7 @@ player-invincible true
 
 spawn-npc HumanMale distance=2.5 facing=180 brain=HumanDummy
 wait 1.5
-record-start cry-male fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+record-start cry-male fps=30 width=1920 height=1080 views=npc distance=2.6 rise=1.0 angle=90
 wait 1
 mark
 hit-npc LeftFoot type=Slash
@@ -38,7 +38,7 @@ wait 2
 
 spawn-npc HumanFemale distance=2.5 angle=-60 facing=180 brain=HumanDummy
 wait 1.5
-record-start cry-female fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+record-start cry-female fps=30 width=1920 height=1080 views=npc distance=2.6 rise=1.0 angle=90
 wait 1
 mark
 hit-npc LeftFoot type=Slash

@@ -23,7 +23,7 @@ player-invincible true
 set-option AchillesTendon "Clutch Chest Chance" 1
 spawn-npc HumanMale distance=2.5 facing=180 brain=HumanDummy
 wait 1.5
-record-start clutch fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+record-start clutch fps=30 width=1920 height=1080 views=npc distance=2.6 rise=1.0 angle=90
 wait 0.5
 mark
 hit-npc LeftFoot type=Slash
@@ -39,7 +39,7 @@ wait 2
 set-option AchillesTendon "Clutch Chest Chance" 0
 spawn-npc HumanMale distance=2.5 angle=-60 facing=180 brain=HumanDummy
 wait 1.5
-record-start lying-back fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+record-start lying-back fps=30 width=1920 height=1080 views=npc distance=2.6 rise=1.0 angle=90
 wait 0.5
 mark
 hit-npc LeftFoot type=Slash
@@ -57,7 +57,7 @@ spawn-npc HumanMale distance=3.5 angle=60 facing=180 brain=HumanMedium container
 mark
 hit-npc LeftFoot type=Slash
 expect-log lying back (roll
-record-start lying-back-crawl fps=30 width=960 height=540 views=npc distance=2.8 rise=1.1 angle=90
+record-start lying-back-crawl fps=30 width=1920 height=1080 views=npc distance=2.8 rise=1.1 angle=90
 wait 8
 screenshot 03-lying-back-crawl of=npc distance=2.6 height=1.0 angle=90
 record-stop

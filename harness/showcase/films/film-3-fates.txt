@@ -1,6 +1,7 @@
 # Films 3/4: three enemies, three fates. Each one is cut right after it spawns, with the pose forced
-# by the chance sliders (the pose is rolled at the cut): left sits and crawls, middle kneels, right
-# lies flat. Filmed from the player's eyes once the third one goes down.
+# by the chance sliders (the pose is rolled at the cut): left sits clutching its chest, middle lies
+# back, right lies flat. Since v0.8.26 nobody kneels by default, so the middle one no longer kneels.
+# Filmed from the player's eyes once the third one goes down.
 wait-level
 # Headset pace: uncapped, the headless game runs at 330-500 fps and the game's AI turns about 2x
 # faster than at 90 fps (runs 20261120-101234 and -112856).
@@ -25,25 +26,26 @@ player-invincible true
 set-option AchillesTendon "Bleed-Out Enabled" false
 set-option AchillesTendon "Lie Flat Chance" 0
 set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
 spawn-npc HumanMale distance=3.5 angle=-35 facing=180 brain=HumanMedium
 npc-grab SwordShortCommon
 wait 1
 mark
 hit-npc LeftFoot type=Slash
 expect-log [AchillesTendon] COLLAPSE
-set-option AchillesTendon "Kneel Chance" 1
+set-option AchillesTendon "Clutch Chest Chance" 0
 spawn-npc HumanMale distance=3.5 angle=0 facing=180 brain=HumanMedium
 npc-grab SwordShortCommon
 wait 1
 mark
 hit-npc LeftFoot type=Slash
-expect-log | kneel (roll
+expect-log lying back (roll
 set-option AchillesTendon "Lie Flat Chance" 1
 spawn-npc HumanMale distance=3.5 angle=35 facing=180 brain=HumanMedium
 npc-grab SwordShortCommon
 # No wait here: in run 20261120-091236 the third one had turned to face the player 1.5 s after it spawned
 # (angleFromBehind 178.5 deg), so the cut was rightly refused as frontal.
-record-start fates fps=30 width=960 height=540 views=first
+record-start fates fps=30 width=1920 height=1080 views=first
 wait 0.2
 mark
 hit-npc LeftFoot type=Slash
@@ -51,6 +53,6 @@ expect-log [AchillesTendon] COLLAPSE
 wait 10
 record-stop
 set-option AchillesTendon "Lie Flat Chance" 0.05
-set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 0.5
 expect-no-log Exception
 quit

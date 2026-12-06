@@ -27,18 +27,18 @@ set-option AchillesTendon "Kneel Chance" 0
 spawn-npc HumanMale distance=3.5 facing=180 brain=HumanMedium
 npc-grab SwordShortCommon
 wait 1
-record-start cut fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+record-start cut fps=30 width=1920 height=1080 views=npc distance=2.6 rise=1.0 angle=90
 wait 0.5
 mark
 hit-npc LeftFoot type=Slash
 expect-log [AchillesTendon] COLLAPSE
 wait 3
 record-stop
-record-start hunt fps=30 width=960 height=540 views=npc,side distance=2.8 rise=1.1 angle=60
+record-start hunt fps=30 width=1920 height=1080 views=npc,side distance=2.8 rise=1.1 angle=60
 await-log 20 [AchillesTendon] GROUND ATTACK | HumanMale
 wait 4
 record-stop
-record-start bleed fps=15 width=960 height=540 views=npc distance=2.4 rise=1.0 angle=80
+record-start bleed fps=15 width=1920 height=1080 views=npc distance=2.4 rise=1.0 angle=80
 expect-npc state Dead within=40
 expect-log [AchillesTendon] BLED OUT
 wait 2
