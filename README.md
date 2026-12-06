@@ -4,7 +4,7 @@ A Blade & Sorcery mod about one precise cut. Slice an enemy's Achilles tendon an
 
 Achilles in Greek myth and Krishna in Indian myth both fell to a single strike at their one weak spot. This mod gives your enemies that weak spot. Skill beats raw force.
 
-> **Beta (v0.8.27).** Everything below passes automated in-game tests and was played in the headset up to v0.8.26. Crawling and ground attacks may still look rough.
+> **v1.0.** Everything below passes automated in-game tests and was played in the headset up to v0.8.26. Crawling and ground attacks may still look rough.
 
 ## What it does
 
@@ -85,7 +85,7 @@ Fine-tuning most players never need. The defaults are what the mod was tested wi
 | Crawl Body Height | x0.2 | x0-x0.6 | How low the crawling body stays. 0 = flat, 1 = standing. |
 | Crawl Start Speed | 0.4 | 0.1-1 | Speed at which a sitting enemy starts to crawl. |
 | Crawl Stop Speed | 0.1 | 0.05-0.5 | Speed below which a crawler sits down again. |
-| Sit Down Delay | 1.5 s | 0-5 s | After crawling forward, how long a crawler stays on all fours when it stops, before it sits down. After crawling backward or sideways it sits down at once. |
+| Sit Down Delay | 1.5 s | 0-5 s | After crawling forward, how long a crawler keeps its crawl pose when it stops, before it sits still. After crawling backward or sideways it sits down at once. |
 | Leg Strength | x4 | x1-x10 | How firmly the legs follow the crawl animation. |
 | Crawl Turn Speed | 25 % | 10-100 % | How fast crawlers and kneelers turn toward you. 100 % = the game's normal speed. |
 | Crawler Stagger Time | 0.8 s | 0-2 s | How long a hit staggers a crawler. It stops but stays down. 0.8 s is about as long as the game's own stagger. |

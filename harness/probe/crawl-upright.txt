@@ -1,0 +1,56 @@
+# Probe (release prep, 2026-12-06): why a crawler looks like it kneels upright while it crawls toward the player.
+# Showcase run 20261206-160255: in film-1 and film-3 the animated hips were at 0.30 m or more in 538 of 1796 and
+# 735 of 1708 traced frames, all of them at Speed >= 0.1 (forward crawl, the game's face-down Crawling clip at
+# 0.27-0.42 m), none while still. In the pictures the torso is upright with the sword raised.
+# Question: does the forward crawl clip itself look upright, or does the upper-body layer (ground swings, the AI's
+# weapon stance) raise the torso? Same crawler twice: A ground attacks off, B on. Films side-on, compare pictures.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Screaming" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Clutch Chest Chance" 1
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# A: ground attacks off.
+set-option AchillesTendon "Ground Attacks" false
+spawn-npc HumanMale distance=4 angle=30 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+record-start upright-a fps=30 width=960 height=540 views=npc distance=2.8 rise=0.8 angle=90
+await-log 20 | crawling | raw
+wait 6
+screenshot a-crawl of=npc distance=2.6 height=0.8 angle=90
+wait 2
+record-stop
+hit-npc Head type=Pierce damage=500
+expect-npc state Dead within=2
+wait 2
+
+# B: ground attacks on, every 2 s.
+set-option AchillesTendon "Ground Attacks" true
+set-option AchillesTendon "Ground Attack Chance" 1
+set-option AchillesTendon "Ground Attack Interval" 2
+spawn-npc HumanMale distance=4 angle=-30 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+record-start upright-b fps=30 width=960 height=540 views=npc distance=2.8 rise=0.8 angle=90
+await-log 20 | crawling | raw
+wait 6
+screenshot b-crawl of=npc distance=2.6 height=0.8 angle=90
+wait 2
+record-stop
+expect-no-log Exception
+quit

@@ -1,1 +1,1 @@
-Heel of Achilles 0.8.27 (beta) for Blade & Sorcery 1.4. Copy the AchillesTendon folder into StreamingAssets/Mods, or install with Vortex.
+Heel of Achilles 1.0 for Blade & Sorcery 1.4. Copy the AchillesTendon folder into StreamingAssets/Mods, or install with Vortex.

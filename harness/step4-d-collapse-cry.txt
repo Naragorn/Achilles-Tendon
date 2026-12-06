@@ -62,6 +62,23 @@ expect-log held on the ground (roll
 expect-log [AchillesTendon] COLLAPSE CRY |
 expect-log | dialog=death | Success
 expect-no-log Exception
+hit-npc Head type=Pierce damage=500
+expect-npc state Dead within=2
+wait 1
+
+# 4. A fighter with a sword, cut from behind: the cut makes it spot the player, and its AI plays "enemyspotted"
+#    on the same voice right after the cry was asked for (game 1.4.0, ThunderRoad.AI.Action.Speak), which stopped
+#    the cry while it loaded (showcase run 20261206-160255 film-1-sit: no death line). Since v0.8.28 the cry is
+#    asked for again; the death line must play.
+set-option AchillesTendon "Lie Flat Chance" 0
+spawn-npc HumanMale distance=3.5 angle=45 facing=180 brain=HumanMedium
+npc-grab SwordShortCommon
+wait 1
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE CRY |
+await-log 3 | dialog=death | Success
+expect-no-log Exception
 
 set-option AchillesTendon "Lie Flat Chance" 0.05
 set-option AchillesTendon "Kneel Chance" 0

@@ -1,2 +1,4 @@
-0.8.27
-- First release on Nexus (beta).
+1.0
+- First release on Nexus.
+- Crawlers drag themselves forward on their backside instead of kneeling upright.
+- The cry as they go down is no longer cut off by their battle cry.

@@ -45,6 +45,19 @@ namespace AchillesTendon.Tests
             Assert.Equal("Laying", SitClipRules.SitSampleClip);
         }
 
+        [Fact]
+        public void The_forward_crawl_plays_the_scoot_on_the_back()
+        {
+            // Showcase run 20261206-160255 and probe harness/probe/crawl-upright.txt (run 20261206-172425, ground attacks
+            // off): while the base layer played Crawling alone, the crawler knelt upright (pictures), physical lean 6-15 deg
+            // from vertical, hips 0.36-0.48 m. Every crawl clip plays upright in this rig: the animated hips-to-head line
+            // leans 4-10 deg in Crawling, CrawlBackwards and LayingInjured alike, so the clip's face-down body rotation is
+            // lost (the game runs the animator without root motion, Creature.cs 1.4.0). With CrawlBackwards in the Crawling
+            // slot (run 20261206-172223) the hips stayed at 0.12-0.20 m at the same 0.54 m/s.
+            Assert.Equal("Crawling", SitClipRules.ForwardCrawlClip);
+            Assert.Equal("CrawlBackwards", SitClipRules.BackCrawlClip);
+        }
+
         // --- when the swap is applied, put back or forgotten ---
 
         [Fact]

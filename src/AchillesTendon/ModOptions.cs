@@ -179,7 +179,7 @@ namespace AchillesTendon
         [ModOptionSlider]
         public static float CrawlStopSpeed = OptionSpecs.CrawlStopSpeed.Default;
 
-        [ModOption("Sit Down Delay", "After crawling forward, how long an NPC stays on all fours when it stops, before it sits down. After crawling backward or sideways it sits down at once. 0 = always at once.", nameof(SitDownDelayValues))]
+        [ModOption("Sit Down Delay", "After crawling forward, how long an NPC keeps its crawl pose when it stops, before it sits still. After crawling backward or sideways it sits down at once. 0 = always at once.", nameof(SitDownDelayValues))]
         [ModOptionCategory(AdvancedCategory, 5)]
         [ModOptionOrder(7)]
         [ModOptionSlider]

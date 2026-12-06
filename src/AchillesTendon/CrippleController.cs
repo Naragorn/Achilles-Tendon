@@ -900,6 +900,55 @@ namespace AchillesTendon
             return new UnityEngine.Vector2(local.z / scale.z, local.x / scale.x);
         }
 
+        // Which animator layers drive the crawler (Debug Logging, with CRAWL POSE): the forward crawl looks like an
+        // upright kneel with the sword in guard (showcase run 20261206-160255, probe crawl-upright with ground attacks
+        // off); each layer's weight and the clips it plays, with their blend weights.
+        private static void LogLayers(Creature creature, System.Globalization.CultureInfo ci)
+        {
+            var animator = creature.animator;
+            var text = new System.Text.StringBuilder("LAYERS | " + GameAdapters.Label(creature));
+            for (var i = 0; i < animator.layerCount; i++)
+            {
+                var weight = i == 0 ? 1f : animator.GetLayerWeight(i);
+                text.Append(" | ").Append(i).Append(' ').Append(animator.GetLayerName(i)).Append(" w=").Append(weight.ToString("0.00", ci));
+                if (weight <= 0f)
+                {
+                    continue;
+                }
+                foreach (var clip in animator.GetCurrentAnimatorClipInfo(i))
+                {
+                    if (clip.clip != null && clip.weight > 0.01f)
+                    {
+                        text.Append(' ').Append(clip.clip.name).Append('@').Append(clip.weight.ToString("0.00", ci));
+                    }
+                }
+            }
+            text.Append(" | lean ").Append(Lean(creature, true)).Append(" animated ").Append(Lean(creature, false));
+            ModLog.Verbose(text.ToString());
+        }
+
+        // Debug Logging: the hips-to-head line's angle from vertical, physical or animated (0 upright, 90 face down or on its back).
+        private static string Lean(Creature creature, bool physical)
+        {
+            RagdollPart hips = creature.ragdoll.rootPart, head = null;
+            foreach (var part in creature.ragdoll.parts)
+            {
+                if (part.type == RagdollPart.Type.Head)
+                {
+                    head = part;
+                }
+            }
+            if (hips == null || head == null || hips.bone == null || head.bone == null || hips.bone.animation == null || head.bone.animation == null)
+            {
+                return "-";
+            }
+            var from = physical ? hips.transform.position : hips.bone.animation.position;
+            var to = physical ? head.transform.position : head.bone.animation.position;
+            var line = to - from;
+            return UnityEngine.Vector3.Angle(line, UnityEngine.Vector3.up).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " deg h"
+                + line.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         // Diagnosis of the "floating sit" (Debug Logging): what the animator's Height was
         // before this frame's write (another module may have changed it since the last
         // frame), how high the hips are above the creature's ground point, and which AI
@@ -921,6 +970,7 @@ namespace AchillesTendon
                 ? creature.ragdoll.rootPart.transform.position.y - creature.transform.position.y
                 : float.NaN;
             var brain = creature.brain;
+            LogLayers(creature, ci);
             ModLog.Verbose("CRAWL POSE | " + GameAdapters.Label(creature)
                 + " | height before=" + creature.GetAnimatorHeightRatio().ToString("0.00", ci)
                 + " set=" + ModOptions.CrawlBodyHeight.ToString("0.00", ci)

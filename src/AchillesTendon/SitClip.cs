@@ -18,6 +18,7 @@ namespace AchillesTendon
         {
             public AnimatorOverrideController Controller;
             public AnimationClip Before;
+            public AnimationClip BeforeCrawl;
         }
 
         private readonly Dictionary<Creature, Applied> applied = new Dictionary<Creature, Applied>();
@@ -58,7 +59,11 @@ namespace AchillesTendon
                 return;
             }
             record.Controller[SitClipRules.KneelSampleClip] = record.Before;
-            ModLog.Verbose("SIT CLIP | " + GameAdapters.Label(creature) + " | " + SitClipRules.KneelSampleClip + " back");
+            if (record.BeforeCrawl != null)
+            {
+                record.Controller[SitClipRules.ForwardCrawlClip] = record.BeforeCrawl;
+            }
+            ModLog.Verbose("SIT CLIP | " + GameAdapters.Label(creature) + " | " + SitClipRules.KneelSampleClip + " and " + SitClipRules.ForwardCrawlClip + " back");
         }
 
         /// <summary>Debug Logging: the clip the kneel sample plays now (one indexer read, CRAWL POSE lines only).</summary>
@@ -86,9 +91,16 @@ namespace AchillesTendon
                 return;
             }
             controller[SitClipRules.KneelSampleClip] = lying;
-            applied[creature] = new Applied { Controller = controller, Before = before };
+            var crawl = controller[SitClipRules.ForwardCrawlClip];
+            var scoot = controller[SitClipRules.BackCrawlClip];
+            if (crawl != null && scoot != null)
+            {
+                controller[SitClipRules.ForwardCrawlClip] = scoot;
+            }
+            applied[creature] = new Applied { Controller = controller, Before = before, BeforeCrawl = scoot != null ? crawl : null };
             ModLog.Verbose("SIT CLIP | " + GameAdapters.Label(creature) + " | " + SitClipRules.KneelSampleClip + " -> " + lying.name
-                + " (the low moving tree's still pose lies back instead of kneeling upright)");
+                + ", " + SitClipRules.ForwardCrawlClip + " -> " + (scoot != null ? scoot.name : "unchanged")
+                + " (a sitter never kneels upright, standing still or crawling forward)");
         }
     }
 }

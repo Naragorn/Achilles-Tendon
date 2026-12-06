@@ -42,5 +42,24 @@ namespace AchillesTendon.Tests
         {
             Assert.Equal(action, CollapseVoiceRules.CryActionFor(moment, queued, killed));
         }
+        // Game 1.4.0: an alert fighter cut from behind spots the player, and its AI's Speak action plays "enemyspotted"
+        // through the same voice 0.04-0.17 s after the cry started (ThunderRoad.AI.Action.Speak.Evaluate calls
+        // BrainModuleSpeak.Play, which stops the cry's coroutine; the new line releases the cry's audio source).
+        // Probe run 20261206-171708: death Success, then enemyspotted Success 0.04 s and 0.17 s later. So while the cry
+        // loads or plays, another line that got as far as stopping it asks for the cry once more.
+        [Theory]
+        [InlineData(true, VoiceOutcome.Played, 1, false, CryFollowUp.Playing)]
+        [InlineData(true, VoiceOutcome.Refused, 1, false, CryFollowUp.GiveUp)] // the NPC cannot speak (unconscious, muffled)
+        [InlineData(true, VoiceOutcome.Failed, 1, false, CryFollowUp.GiveUp)] // the cry's own clip is broken: asking again would fail too
+        [InlineData(false, VoiceOutcome.Played, 1, false, CryFollowUp.AskAgain)] // the battle cry stopped it (loading or playing)
+        [InlineData(false, VoiceOutcome.Failed, 1, false, CryFollowUp.AskAgain)] // stopped it, then failed itself
+        [InlineData(false, VoiceOutcome.Refused, 1, false, CryFollowUp.Wait)] // refused before it touched the cry
+        [InlineData(false, VoiceOutcome.Played, 0, false, CryFollowUp.GiveUp)] // asked again once already
+        [InlineData(false, VoiceOutcome.Played, 1, true, CryFollowUp.GiveUp)] // killed meanwhile: the game plays its own death sound
+        [InlineData(true, VoiceOutcome.Played, 0, true, CryFollowUp.Playing)]
+        public void A_line_that_stops_the_cry_asks_for_it_once_more(bool isCry, VoiceOutcome outcome, int asksLeft, bool killed, CryFollowUp followUp)
+        {
+            Assert.Equal(followUp, CollapseVoiceRules.FollowUp(isCry, outcome, asksLeft, killed));
+        }
     }
 }

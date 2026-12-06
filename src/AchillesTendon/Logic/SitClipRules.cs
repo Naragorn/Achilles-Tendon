@@ -38,6 +38,15 @@ namespace AchillesTendon.Logic
         /// <summary>The lying pose put in its place.</summary>
         public const string SitSampleClip = "Laying";
 
+        /// <summary>
+        /// v1.0: the forward crawl's clip. Every crawl clip plays upright in this rig (the clip's body rotation is lost, the
+        /// game runs the animator without root motion), so the face-down Crawling looks like an upright kneel.
+        /// </summary>
+        public const string ForwardCrawlClip = "Crawling";
+
+        /// <summary>The scoot on the back put in its place: a sitting crawler drags itself forward on its backside.</summary>
+        public const string BackCrawlClip = "CrawlBackwards";
+
         /// <summary>Sitting crawlers only: a kneeler's whole pose is the upright kneel (Kneel Chance).</summary>
         public static bool Wants(bool crawling, bool kneeler) => crawling && !kneeler;
 

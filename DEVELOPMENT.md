@@ -504,3 +504,27 @@ Regression (run 20261204-151103): all 19 default scenarios and the probes `crawl
 Unit tests first: `SitWithoutKneelTests` did not compile against v0.8.26 (`SitClipRules`, `SitClipStep`, `SitFade`, `SitFrom`, `SitGait`, `PoseJumpRules` missing); the `ThroughBand` cases came with the second build, after the harness showed the hold -> crawl jump. Green 476 of 476.
 
 **Not verified:** the headset look (the slide into sitting and the band crossing are 0.1-0.25 s blends between face down and lying back; the game has no roll clip); clutching crawlers fading from lying back into clutching the chest; a bow crawler (it now lies back when still instead of kneeling; no bow scenario); the cost of the clip swap itself (one rebind per crawl start and end, not measured).
+
+## v1.0: crawlers scoot instead of kneeling, the collapse cry is not cut off (2026-12-06)
+
+Found while filming the Nexus showcase (run 20261206-160255, v0.8.27).
+
+### Forward crawl knelt upright
+
+**Measured.** In the films a sitting crawler that moved forward knelt upright with the sword in guard. Animated hips 0.30 m or more only at Speed 0.1 or more (the forward `Crawling` clip): film-1 538 frames, film-3 735. Probe `harness/probe/crawl-upright.txt` (one crawler with ground attacks off, A, one with them on, B, filmed from the side; new Debug Logging line `LAYERS`: each animator layer's weight and clips, plus the hips-to-head line's angle from vertical, physical and animated): A knelt the same as B, so the ground swings are not the cause. While the base layer played `Crawling@1.00` and every other layer was empty, the physical lean was 6-15 deg (run 20261206-172425). The animated lean was 4-10 deg in every crawl clip, `LayingInjured` included.
+
+**Derived, not proven.** Every crawl clip plays upright in this rig: the clips' body rotation (face down for `Crawling`, on the back for the others, read earlier with UnityPy) is lost because the game runs the animator without root motion (`Creature.cs` 1.4.0 sets `applyRootMotion = false`). So the face-down crawl turns into an upright kneel. Sitting crawlers only lie back because physics lets them.
+
+**Fix.** `SitClipRules.ForwardCrawlClip`/`BackCrawlClip`, `SitClip`: a sitting crawler's override controller plays `CrawlBackwards` in the `Crawling` slot as well (with the v0.8.27 swap of `Crouch_Idle`). Kneelers keep both clips. The scoot's limbs move backward while the body slides forward; the headset look is open. The all-fours pause after a forward crawl (Sit Down Delay) is now that scoot in place.
+
+| Moving crawler (CRAWL POSE, move > 0.2 m/s) | before (run 20261206-172036, probe) | after (run 20261206-172609, probe) | after (step3-k) |
+|---|---|---|---|
+| Physical hips above the ground | 0.16-0.48 m, median 0.39 | 0.13-0.25 m, median 0.19 | 0.09-0.22 m, median 0.14 |
+
+Tests: `SitWithoutKneelTests.The_forward_crawl_plays_the_scoot_on_the_back` (red: did not compile without the rule). Full suite 20/20 PASS (run 20261206-172609).
+
+### Collapse cry cut off by the battle cry
+
+**Measured.** Film-1: `COLLAPSE CRY` at 0.67 s, `VOICE enemyspotted Success` at 0.71 s, no death line. Probe run 20261206-171708: the death line started (`Success`), then `enemyspotted` 0.04 s and 0.17 s later. The AI's Speak action (`ThunderRoad.AI.Action.Speak.Evaluate`) calls `BrainModuleSpeak.Play`, which stops the running line. The first fix only watched until the cry started, so it did not catch this (run 20261206-171451 FAIL).
+
+**Fix.** `CollapseVoiceRules.FollowUp` (`Playing`, `AskAgain`, `Wait`, `GiveUp`) and `CollapseCry`: the cry is watched until its clip ends; another line that starts meanwhile asks for the cry once more in the next frame (`COLLAPSE CRY | ... | asked again, enemyspotted cut it off`). A killed NPC gets the game's own death sound. New case 4 in `harness/step4-d-collapse-cry.txt` (an alert fighter cut from behind): v0.8.27 FAIL (run 20261206-171403), now PASS (runs 20261206-171842, -172609). Also seen, not fixed: the game's own `hit` line can replace the cry when the NPC is hit again within its clip.
