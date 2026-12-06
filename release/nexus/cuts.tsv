@@ -1,16 +1,16 @@
 # Cut list for tools/nexus-media.sh batch. Tab-separated: KIND SOURCE START ARG NAME
 # KIND: still (1920x1080 JPG), header (1300x372 JPG), gif, video. START in seconds.
 # ARG: gif/video = duration in s; header = y-shift -1..1 (- = centre); still = -.
-# Sources: harness films of run 20261206-160255 (v0.8.27, 1080p, tools/film-with-sound.sh). artifacts/ is not in git:
+# Sources: harness films of run 20261206-173938 (v1.0, 1080p, tools/film-with-sound.sh). artifacts/ is not in git:
 # rerun harness/showcase/films/film-{1,3,4,5,6,7}*.txt to rebuild them. The first gallery image on Nexus is the thumbnail.
-still	artifacts/harness/20261206-160255/film-1-sit/bleed-npc.mp4	29.2	-	01-thumb
-header	artifacts/harness/20261206-160255/film-1-sit/bleed-npc.mp4	20.9	-0.75	header
-still	artifacts/harness/20261206-160255/film-1-sit/cut-npc.mp4	0.7	-	02-cut
-still	artifacts/harness/20261206-160255/film-7-instant/instant-npc.mp4	1.4	-	03-instant
-still	artifacts/harness/20261206-160255/film-3-fates/fates-first.mp4	3.0	-	04-fates
-still	artifacts/harness/20261206-160255/film-6-lying/clutch-npc.mp4	5.5	-	05-clutch
-still	artifacts/harness/20261206-160255/film-1-sit/hunt-npc.mp4	2.0	-	06-hunt
-still	artifacts/harness/20261206-160255/film-4-rules/rules-npc.mp4	6.5	-	07-heel-zones
+still	artifacts/harness/20261206-173938/film-1-sit/bleed-npc.mp4	29.2	-	01-thumb
+header	artifacts/harness/20261206-173938/film-1-sit/bleed-npc.mp4	20.9	-0.75	header
+still	artifacts/harness/20261206-173938/film-1-sit/cut-npc.mp4	0.7	-	02-cut
+still	artifacts/harness/20261206-173938/film-7-instant/instant-npc.mp4	1.4	-	03-instant
+still	artifacts/harness/20261206-173938/film-3-fates/fates-first.mp4	3.0	-	04-fates
+still	artifacts/harness/20261206-173938/film-6-lying/clutch-npc.mp4	5.5	-	05-clutch
+still	artifacts/harness/20261206-173938/film-1-sit/hunt-npc.mp4	2.0	-	06-hunt
+still	artifacts/harness/20261206-173938/film-4-rules/rules-npc.mp4	6.5	-	07-heel-zones
 # GIFs for the description come from tools/film-gifs.sh (540 px, 128 colours; the 720 px GIFs of nexus-media.sh were
 # 7-19 MB, over the 8 MB per image a third-party Nexus tool names):
 #   tools/film-gifs.sh release/media <run>/film-1-sit/cut-npc.mp4 <run>/film-7-instant/instant-npc.mp4 \
