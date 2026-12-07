@@ -528,3 +528,35 @@ Tests: `SitWithoutKneelTests.The_forward_crawl_plays_the_scoot_on_the_back` (red
 **Measured.** Film-1: `COLLAPSE CRY` at 0.67 s, `VOICE enemyspotted Success` at 0.71 s, no death line. Probe run 20261206-171708: the death line started (`Success`), then `enemyspotted` 0.04 s and 0.17 s later. The AI's Speak action (`ThunderRoad.AI.Action.Speak.Evaluate`) calls `BrainModuleSpeak.Play`, which stops the running line. The first fix only watched until the cry started, so it did not catch this (run 20261206-171451 FAIL).
 
 **Fix.** `CollapseVoiceRules.FollowUp` (`Playing`, `AskAgain`, `Wait`, `GiveUp`) and `CollapseCry`: the cry is watched until its clip ends; another line that starts meanwhile asks for the cry once more in the next frame (`COLLAPSE CRY | ... | asked again, enemyspotted cut it off`). A killed NPC gets the game's own death sound. New case 4 in `harness/step4-d-collapse-cry.txt` (an alert fighter cut from behind): v0.8.27 FAIL (run 20261206-171403), now PASS (runs 20261206-171842, -172609). Also seen, not fixed: the game's own `hit` line can replace the cry when the NPC is hit again within its clip.
+## v1.0.1: a cut NPC sinks like a falling body (2026-12-07)
+
+Nadi 2026-12-07 (Windows headset, v1.0): "dass ich ihm die heels cutte und er direkt im nä frame am boden liegt. das
+sollte whl nicht so sein".
+
+**Found (measured, Player.log 12:00-12:40 UTC, FRAME lines after `CUT`).** Of eight collapses, four were standing sitters
+(Kneel Chance 30 %: the other rolls sat down). The crawl pose wrote Height 0.20 in the cut's frame (`CRAWL POSE | height
+before=1.00 set=0.20`); the animated hips stood at 0.10 m from the first traced frame on, and the pins pulled the body
+after them: hips 0.96 -> 0.50 m in 0.09 s, below 0.30 m after 0.14 s (collapse 1; collapse 2 the same, 0.10 / 0.20 s).
+A free fall needs 0.31 s for the first 0.46 m. Kneelers have their fall-forward clip and were not affected; the other
+four collapses were low already (knocked down or kneeling).
+
+**Fix.** `CollapseSinkRules` (Logic): a sitter's Height goes from its value at the cut to the crawl height over 0.5 s,
+quadratic (slowly first, faster at the end, as a fall); nothing to sink when it was low already. `CrippleController`
+starts the sink for a sitter (`SINK` line) and `CrawlHeight` writes it each frame; knocked over, it goes to the crawl
+height at once. `PoseTrace.SeedJump`: POSE JUMP now also compares the first frames after the cut with the pose at the cut
+(before, the creature's first sample was already on the ground). 0.5 s is a guess for the headset.
+
+**Tests.** Unit: `CollapseSinkRulesTests` (6: standing at the cut, slow then faster, ends at the crawl height, about a free
+fall's time, nothing to sink when low, no frame over the POSE JUMP limit at 72 fps); 482 PASS. Harness
+`step3-l-sit-sink` (clutching its chest, lying back; filmed from the side at 60 fps):
+
+| Run | Animated hips in the first frame | Hips below 0.5 m | Hips below 0.3 m | Largest animated drop in a frame | POSE JUMP |
+|---|---|---|---|---|---|
+| v1.0, red (`20261207-143719-worktree-red`, no SINK line) | 0.09 m (dropped in the cut's frame) | 0.090 s | 0.146 s | 0.79 m (before the trace) | - |
+| v0.8.27, red (`20261207-143050-worktree-red`, first try on the old base) | 0.10 m | 0.089 s | 0.145 s | 0.80 m | - |
+| v1.0.1, green (`20261207-143753`) | 0.91 / 0.89 m | 0.470 / 0.467 s | 0.770 / 0.833 s | 0.067 / 0.094 m | 0 |
+
+The films: red lies on the ground 0.1 s after standing; green stands 0.2 s, the knees give way (0.3-0.4 s), it falls
+back (0.5 s) and lies from 0.6 s (film strips at 0.1 s steps of `20261207-143719-worktree-red` and `20261207-143753`). Regression green on v1.0.1: `step3-b`, `step3-k`, `step4-d`, `step3-j` (`20261207-143828`).
+
+**Not verified:** the look in the headset; whether 0.5 s is too slow (the hips lag the animated pose by about 0.35 s).

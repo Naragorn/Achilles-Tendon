@@ -41,7 +41,7 @@ hit-npc LeftFoot type=Slash
 expect-log [AchillesTendon] COLLAPSE
 expect-log clutching chest
 expect-log Crouch_Idle -> Laying
-# The collapse itself drops the animated pose from standing in one frame (the cut, wanted); the checks start after it.
+# The collapse sinks over 0.5 s since v1.0.1 (step3-l); the checks here start after it.
 wait 1
 mark
 record-start sit-clutch fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
@@ -79,7 +79,7 @@ hit-npc LeftFoot type=Slash
 expect-log [AchillesTendon] COLLAPSE
 expect-log lying back
 expect-log Crouch_Idle -> Laying
-# The collapse itself drops the animated pose from standing in one frame (the cut, wanted); the checks start after it.
+# The collapse sinks over 0.5 s since v1.0.1 (step3-l); the checks here start after it.
 wait 1
 mark
 record-start sit-lying fps=30 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90

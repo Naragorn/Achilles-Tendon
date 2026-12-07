@@ -37,6 +37,25 @@ namespace AchillesTendon
         private readonly Dictionary<Creature, Window> windows = new Dictionary<Creature, Window>();
         private readonly List<Creature> scratch = new List<Creature>();
 
+        /// <summary>
+        /// The animated hips as they stand at the cut, so the collapse's first frames are checked for a POSE JUMP too (the
+        /// creature becomes a crawler in the cut's frame; before v1.0.1 its first sample was already on the ground).
+        /// </summary>
+        public void SeedJump(Creature creature)
+        {
+            var root = creature != null ? creature.ragdoll.rootPart : null;
+            if (!ModOptions.DebugLogging || root == null || root.bone == null || root.bone.animation == null)
+            {
+                return;
+            }
+            samples[creature] = new Sample
+            {
+                Frame = Time.frameCount - 1,
+                Anim = root.bone.animation.position.y - creature.transform.position.y,
+                Up = true,
+            };
+        }
+
         public void Watch(Creature creature, string what, float seconds)
         {
             if (!ModOptions.DebugLogging || creature == null)

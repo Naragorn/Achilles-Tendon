@@ -1,0 +1,57 @@
+# Step 3, regression (v1.0.1): a cut NPC that sits down sinks like a falling body instead of in the cut's frame.
+# Nadi 2026-12-07: "dass ich ihm die heels cutte und er direkt im nä frame am boden liegt. das sollte whl nicht so sein".
+# Windows headset log 2026-12-07 (v1.0): the crawl pose wrote Height 0.20 in the cut's frame, the animated hips stood
+# at 0.10 m from the first traced frame on (FRAME ... CUT t=0.007 ... anim=0.098), and the pins pulled the body after
+# them: hips 0.96 -> 0.50 m in 0.09 s, below 0.30 m after 0.14 s (a free fall needs 0.31 s for the first 0.46 m).
+# Since v1.0.1 a sitter's Height goes to the crawl height over 0.5 s, slowly first (CollapseSinkRules, SINK line).
+# POSE JUMP (Debug Logging) now also compares the first frames after the cut with the standing pose at the cut.
+# Numbers: the FRAME lines after the cut (CUT t=..., hips=, anim=).
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 110
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Fighting Enabled" true
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Screaming" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Show Heel Zones" false
+set-option AchillesTendon "Show Hit Markers" false
+player-invincible true
+
+# 1. Clutching its chest
+set-option AchillesTendon "Clutch Chest Chance" 1
+spawn-npc HumanMale distance=2.5 angle=30 facing=180 brain=HumanDummy
+wait 2
+mark
+record-start sit-sink-clutch fps=60 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+expect-log clutching chest
+wait 1.5
+record-stop
+expect-no-log POSE JUMP
+expect-log [AchillesTendon] SINK |
+expect-npc state Alive within=0.1
+hit-npc Head type=Pierce damage=500
+wait 2
+
+# 2. Lying back
+set-option AchillesTendon "Clutch Chest Chance" 0
+turn-player 180
+spawn-npc HumanMale distance=2.5 angle=-30 facing=180 brain=HumanDummy
+wait 2
+mark
+record-start sit-sink-lying fps=60 width=960 height=540 views=npc distance=2.6 rise=1.0 angle=90
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+expect-log lying back
+wait 1.5
+record-stop
+expect-no-log POSE JUMP
+expect-log [AchillesTendon] SINK |
+expect-npc state Alive within=0.1
+quit

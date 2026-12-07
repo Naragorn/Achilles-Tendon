@@ -88,6 +88,9 @@ namespace AchillesTendon
         }
 
         private readonly Dictionary<Creature, Fall> falls = new Dictionary<Creature, Fall>();
+
+        // A sitter's sink from its height at the cut to the crawl height (CollapseSinkRules): start time and start height.
+        private readonly Dictionary<Creature, KeyValuePair<float, float>> sinking = new Dictionary<Creature, KeyValuePair<float, float>>();
         private const string FullBodyLayer = "FullBody";
 
         // Diagnosis of the fast turn after a hit from behind (Debug Logging, TURN lines): when the watch
@@ -125,6 +128,7 @@ namespace AchillesTendon
         {
             crippled.Add(creature);
             trace.Watch(creature, "CUT", 3f);
+            trace.SeedJump(creature);
             // GuardReactions acts before the animator (PreAnimatorHook, right before the frame's animation step): true
             // while the creature's animator updates in that step (Normal), not in the physics step (AnimatePhysics).
             ModLog.Verbose("ANIMATOR | " + GameAdapters.Label(creature) + " | update mode "
@@ -153,6 +157,10 @@ namespace AchillesTendon
                 if (onKnees)
                 {
                     FallForward(creature);
+                }
+                else
+                {
+                    StartSink(creature);
                 }
                 Crawl(creature, 1f);
                 ModLog.Verbose("COLLAPSE | " + GameAdapters.Label(creature) + " | tendon cut, down to the injured/crawl pose" + rolled
@@ -393,6 +401,7 @@ namespace AchillesTendon
             gaitShown.Remove(creature);
             grabSeen.Remove(creature);
             falls.Remove(creature);
+            sinking.Remove(creature);
             EndHeldStagger(creature);
             brainOff.Remove(creature);
         }
@@ -469,7 +478,7 @@ namespace AchillesTendon
                     break;
             }
             var down = step == CrawlerStep.StayDown || step == CrawlerStep.StartReturn || step == CrawlerStep.Return;
-            creature.SetAnimatorHeightRatio(!down && FallHoldsStanding(creature) ? 1f : ModOptions.CrawlBodyHeight);
+            creature.SetAnimatorHeightRatio(CrawlHeight(creature, down));
             creature.animator.SetFloat(Brain.hashInjured, CrippleRules.InjuredBlend(kneel.Contains(creature), !plainLying.Contains(creature)));
             creature.locomotion.SetAllSpeedModifiers(this, down ? 0f : ModOptions.CrawlSpeed * speedFactor);
             creature.ragdoll.forcePhysic.Add(this);
@@ -788,6 +797,40 @@ namespace AchillesTendon
             creature.PlayAnimation(clip.animationClip, loop: false);
             falls[creature] = new Fall { Clip = clip.animationClip, Start = UnityEngine.Time.time, Phase = FallPhase.Starting };
             ModLog.Verbose("FALL FORWARD | " + GameAdapters.Label(creature) + " | clip=" + clip.animationClip.name);
+        }
+
+        // A sitter sinks from its height at the cut (CollapseSinkRules); nothing to sink when it was low already.
+        private void StartSink(Creature creature)
+        {
+            var from = creature.GetAnimatorHeightRatio();
+            if (!CollapseSinkRules.Sinks(from, ModOptions.CrawlBodyHeight))
+            {
+                return;
+            }
+            sinking[creature] = new KeyValuePair<float, float>(UnityEngine.Time.time, from);
+            ModLog.Verbose("SINK | " + GameAdapters.Label(creature) + " | height " + from.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                + " -> " + ModOptions.CrawlBodyHeight.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " over "
+                + CollapseSinkRules.Seconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s, as a falling body");
+        }
+
+        // The crawl pose's Height this frame: standing under a kneeler's fall clip, sinking after a sitter's cut, else the crawl height.
+        private float CrawlHeight(Creature creature, bool down)
+        {
+            if (!down && FallHoldsStanding(creature))
+            {
+                return 1f;
+            }
+            if (down || !sinking.TryGetValue(creature, out var sink))
+            {
+                sinking.Remove(creature);
+                return ModOptions.CrawlBodyHeight;
+            }
+            var elapsed = UnityEngine.Time.time - sink.Key;
+            if (CollapseSinkRules.Done(elapsed))
+            {
+                sinking.Remove(creature);
+            }
+            return CollapseSinkRules.HeightAt(sink.Value, ModOptions.CrawlBodyHeight, elapsed);
         }
 
         // The kneeler's fall forward plays on the animator's FullBody layer (the layer BrainModuleDeath watches for its own
