@@ -395,6 +395,7 @@ namespace AchillesTendon
             lastPoseLog.Remove(creature);
             knockedDown.Remove(creature);
             returning.Remove(creature);
+            returnWatch.Remove(creature);
             stoppedAt.Remove(creature);
             lastCrawlDirection.Remove(creature);
             gaitWritten.Remove(creature);
@@ -449,6 +450,7 @@ namespace AchillesTendon
                 GuardReactions(creature, "frame");
             }
             LogPose(creature);
+            TrackReturn(creature);
             TraceGrab(creature);
             GuardDefense(creature);
             groundPickup.Guard(creature);
@@ -728,6 +730,8 @@ namespace AchillesTendon
         {
             var ragdoll = creature.ragdoll;
             ragdoll.SetBodyPositionToHips();
+            FaceForPose(creature);
+            var lying = WatchReturn(creature);
             ragdoll.SetState(Ragdoll.State.Standing);
             ragdoll.RemovePhysicModifier(ragdoll);
             ragdoll.SetPinForceMultiplier(0f, 0f, 0f, 0f);
@@ -737,7 +741,7 @@ namespace AchillesTendon
             }
             returning[creature] = UnityEngine.Time.time;
             ModLog.Verbose("BACK TO CRAWL | " + GameAdapters.Label(creature) + " | lies still, pins fade in over "
-                + ragdoll.preStandUpDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s (the game's stand-up time)");
+                + ragdoll.preStandUpDuration.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s (the game's stand-up time) | " + lying);
             trace.Watch(creature, "BACK TO CRAWL", ragdoll.preStandUpDuration + 2f);
         }
 
@@ -763,6 +767,122 @@ namespace AchillesTendon
                 creature.brain.RemoveNoStandUpModifier(this);
             }
             ModLog.Verbose("BACK TO CRAWL | " + GameAdapters.Label(creature) + " | done");
+            if (returnWatch.TryGetValue(creature, out var watch))
+            {
+                watch.DoneAt = UnityEngine.Time.time;
+            }
+        }
+
+        // v1.0.2: SetBodyPositionToHips faces the creature for the game's get-up clips (face down: head first). A sitting
+        // crawler's pose lies on its back, so it faces from its head to its hips instead (ReturnFacingRules): the head
+        // stays where it lies and the body rolls about its length, where it used to swing over its hips. The parts keep
+        // their place while the creature turns, as in the game's method.
+        // Harness probe (harness/probe/return-roll.txt): ACHILLES_GAME_FACING=1 keeps the game's facing, to film the old swing.
+        private static readonly bool GameFacingProbe = System.Environment.GetEnvironmentVariable("ACHILLES_GAME_FACING") == "1";
+
+        private void FaceForPose(Creature creature)
+        {
+            var ragdoll = creature.ragdoll;
+            if (GameFacingProbe || ragdoll.rootPart == null || ragdoll.headPart == null)
+            {
+                return;
+            }
+            var game = GameAdapters.ToVec3(creature.transform.forward);
+            var forward = ReturnFacingRules.Forward(game, GameAdapters.ToVec3(ragdoll.rootPart.transform.position),
+                GameAdapters.ToVec3(ragdoll.headPart.transform.position), poseOnBack: !kneel.Contains(creature));
+            if (forward.Equals(game))
+            {
+                return;
+            }
+            foreach (var part in ragdoll.parts)
+            {
+                part.transform.SetParent(null, worldPositionStays: true);
+            }
+            creature.transform.rotation = UnityEngine.Quaternion.LookRotation(new UnityEngine.Vector3(forward.X, 0f, forward.Z), UnityEngine.Vector3.up);
+            foreach (var part in ragdoll.parts)
+            {
+                part.transform.SetParent(part.root, worldPositionStays: true);
+            }
+        }
+
+        // v1.0.2 (Debug Logging): how a knocked-over crawler's body comes into its crawl pose. At the start: face up or
+        // down, and how far its head lies from where the pose puts it (ReturnFacingRules.HeadOffPose). Until 3 s after the
+        // return: how high the hips came and how far the legs (hips to feet) turned at most, seen from the creature (a body swung
+        // over its hips turns them around; one that rolls about its length and sits up keeps them, and a crawler turning
+        // towards the player takes them along).
+        private sealed class ReturnWatch
+        {
+            public UnityEngine.Vector3 Line;
+            public float Peak;
+            public float Turn;
+            public float DoneAt = -1f;
+        }
+
+        private const float ReturnWatchSeconds = 3f;
+
+        // From the hips to the middle of the feet, in the creature's own frame.
+        private static UnityEngine.Vector3 LegsLine(Creature creature)
+        {
+            var ragdoll = creature.ragdoll;
+            var left = ragdoll.GetPart(RagdollPart.Type.LeftFoot);
+            var right = ragdoll.GetPart(RagdollPart.Type.RightFoot);
+            if (ragdoll.rootPart == null || left == null || right == null)
+            {
+                return UnityEngine.Vector3.zero;
+            }
+            var feet = (left.transform.position + right.transform.position) * 0.5f;
+            return creature.transform.InverseTransformDirection(feet - ragdoll.rootPart.transform.position);
+        }
+
+        private readonly Dictionary<Creature, ReturnWatch> returnWatch = new Dictionary<Creature, ReturnWatch>();
+
+        private string WatchReturn(Creature creature)
+        {
+            var ragdoll = creature.ragdoll;
+            if (!ModOptions.DebugLogging || ragdoll.rootPart == null || ragdoll.headPart == null)
+            {
+                returnWatch.Remove(creature);
+                return "lying n/a";
+            }
+            var hips = ragdoll.rootPart.transform.position;
+            var head = ragdoll.headPart.transform.position;
+            var faceUp = ragdoll.rootPart.physicBody != null && ragdoll.rootPart.physicBody.transform.forward.y > 0f;
+            var off = ReturnFacingRules.HeadOffPose(GameAdapters.ToVec3(creature.transform.forward), GameAdapters.ToVec3(hips), GameAdapters.ToVec3(head));
+            returnWatch[creature] = new ReturnWatch { Line = LegsLine(creature), Peak = hips.y - creature.transform.position.y };
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            return "lies face " + (faceUp ? "up" : "down") + ", its head " + (float.IsNaN(off) ? "n/a" : off.ToString("0", ci) + " deg")
+                + " off where a pose on the back puts it" + (!kneel.Contains(creature) && ReturnFacingRules.IsReversed(off) ? " (REVERSED)" : string.Empty)
+                + ", " + (kneel.Contains(creature) ? "kneeler (upright pose, keeps the game's facing)" : "sitter");
+        }
+
+        private void TrackReturn(Creature creature)
+        {
+            if (!returnWatch.TryGetValue(creature, out var watch))
+            {
+                return;
+            }
+            var ragdoll = creature.ragdoll;
+            if (ragdoll.rootPart == null || ragdoll.headPart == null)
+            {
+                returnWatch.Remove(creature);
+                return;
+            }
+            var hips = ragdoll.rootPart.transform.position;
+            watch.Peak = UnityEngine.Mathf.Max(watch.Peak, hips.y - creature.transform.position.y);
+            var now = ReturnFacingRules.LineTurn(GameAdapters.ToVec3(watch.Line), Vec3.Zero, GameAdapters.ToVec3(LegsLine(creature)));
+            if (!float.IsNaN(now))
+            {
+                watch.Turn = UnityEngine.Mathf.Max(watch.Turn, now);
+            }
+            if (watch.DoneAt < 0f || UnityEngine.Time.time - watch.DoneAt < ReturnWatchSeconds)
+            {
+                return;
+            }
+            returnWatch.Remove(creature);
+            var turn = watch.Turn;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            ModLog.Verbose("BACK TO CRAWL | " + GameAdapters.Label(creature) + " | " + ReturnWatchSeconds.ToString("0", ci) + " s later: its legs turned up to "
+                + turn.ToString("0", ci) + " deg against its own facing" + (ReturnFacingRules.IsReversed(turn) ? " (SWUNG OVER ITS HIPS)" : string.Empty) + ", hips up to " + watch.Peak.ToString("0.00", ci) + " m");
         }
 
         // Falls forward with one of the game's own face-down stab deaths, played as a

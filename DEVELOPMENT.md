@@ -560,3 +560,45 @@ The films: red lies on the ground 0.1 s after standing; green stands 0.2 s, the 
 back (0.5 s) and lies from 0.6 s (film strips at 0.1 s steps of `20261207-143719-worktree-red` and `20261207-143753`). Regression green on v1.0.1: `step3-b`, `step3-k`, `step4-d`, `step3-j` (`20261207-143828`).
 
 **Not verified:** the look in the headset; whether 0.5 s is too slow (the hips lag the animated pose by about 0.35 s).
+
+## v1.0.2: a crawler that was knocked over no longer swings over its hips (2026-12-09)
+
+Nadi after a headset session: crawlers on the ground "roll vertically over their hips and then wander on their back".
+
+**Measured in the headset log** (Player.log 2026-12-09, v1.0.1): three crawlers' physical hips rose to 0.42, 0.47 and
+0.52 m (one with both feet at 0.30-0.39 m) while their animated hips stayed at 0.08-0.13 m. All three had lain as a
+ragdoll first (knocked over, or cut while already down) and were on their way back into the crawl pose (`BACK TO
+CRAWL`, during the 3 s pin fade or within 0.3 s of the first crawl after it).
+
+**Cause (read in `Ragdoll.SetBodyPositionToHips`, 1.4.0; shown in the harness).** `StartReturn` uses the game's method,
+which faces the creature for the game's own get-up clips: a body lying face up, feet first (a sit-up); face down, head
+first (a push-up). Achilles plays no get-up clip. A sitting crawler's pose lies on its back with the head behind the
+hips, so for a body lying face down the pose was reversed head to feet, and the pins swung the body around over its
+hips into it. Probe (later `step3-m`): a standing NPC thrown forwards (`npc-tk-throw`) and cut while it lay face down
+started `its head 180 deg off where a pose on the back puts it (REVERSED)` and its hips-to-head line turned 176 deg,
+hips up to 0.38 m (run `20261209-231222`, film `return-b`: the upper body rises, the body pivots, the feet end where the
+head lay); a second one started 162 deg off and stayed propped on its arms, twisted, legs stretched behind (run
+`20261209-232933`, `return-b2`). Bodies lying face up started 0-21 deg off and sat up (25 cases).
+
+**Fix.** `ReturnFacingRules.Forward` (13 unit tests) and `CrippleController.FaceForPose`: after the game's method a
+sitting crawler faces from its head to its hips, whichever way it lies (the parts keep their place while the creature
+turns, as in the game's method). The head stays where it lies and the body rolls about its length onto its back.
+Kneelers keep the game's facing (their pose is upright, head first fits), and so does a body with no lying direction
+(head within 0.25 m of the hips on the ground). With the fix every return started 0 deg off (34 cases, 5 of them face
+down); films `20261209-233334` `return-b1` and `-232813` `return-b3`: lies face down, turns over where it lies, sits up,
+head and feet on their sides.
+
+**Debug Logging.** `BACK TO CRAWL | ... | lies face up/down, its head N deg off where a pose on the back puts it`
+(`(REVERSED)` past 90), and 3 s after the return `its legs turned up to N deg against its own facing` (`(SWUNG OVER ITS
+HIPS)` past 90) `, hips up to X m`. The legs, seen from the creature: the hips-to-head line also swings when a crawler
+sits up (the head passes over the hips; first tries read 84-154 deg on sound returns) and when it turns to the player.
+Legs on 16 sound returns: 8-41 deg. Not measured: the legs' value on a real swing (no face-down landing in the two runs
+with the old facing after the measure changed).
+
+**Harness.** New `step3-m-return-roll` (one sitter thrown backwards, three NPCs thrown forwards and cut lying; expects
+no `(REVERSED)` and no `SWUNG OVER ITS HIPS`). About one forward throw in four lands face down, so a single run does not
+always meet the case. `ACHILLES_GAME_FACING=1` in the environment keeps the game's facing (to film the old swing; never
+set in play). Seen in the films, not changed: a thrown NPC can land on an earlier corpse or fly into an arena prop.
+
+**Not changed:** the scoot on the back itself (v1.0: a sitting crawler drags itself along on its backside, because the
+game's forward crawl clip plays as an upright kneel in this rig). Headset not checked.

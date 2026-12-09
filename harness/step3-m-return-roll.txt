@@ -1,0 +1,95 @@
+# Step 3m (v1.0.2): a knocked-over sitting crawler comes back into its crawl pose without swinging over its hips. Nadi
+# 2026-12-09: crawlers "roll vertically over their hips and then wander on their back". a: a sitter is thrown backwards
+# (npc-tk-throw flings the body away from the player) and lands on its back. b1-b3: a standing NPC is thrown forwards
+# and cut while it lies, to lie face down (about one throw in four does). Debug Logging: BACK TO CRAWL says how the body
+# lies and how far its head is from where the pose on the back puts it (REVERSED past 90 deg: before v1.0.2 every body
+# lying face down), and 3 s after the return how far its legs turned against its own facing (SWUNG OVER ITS HIPS past
+# 90 deg) and how high the hips came. Films: return-a, return-b1..b3. ACHILLES_GAME_FACING=1 in the environment keeps
+# the game's facing, to film the old swing.
+wait-level
+frame-rate 90
+set-option AchillesTendon "Achilles Tendon Enabled" true
+set-option AchillesTendon "Instant Death Chance" 0
+set-option AchillesTendon "Max Hit Angle" 180
+set-option AchillesTendon "Debug Logging" true
+set-option AchillesTendon "Bleed-Out Enabled" false
+set-option AchillesTendon "Ground Attacks" false
+set-option AchillesTendon "Lie Flat Chance" 0
+set-option AchillesTendon "Kneel Chance" 0
+set-option AchillesTendon "Screaming" false
+player-invincible true
+
+spawn-npc HumanMale distance=3.5 angle=40 facing=180 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+wait 3
+mark
+record-start return-a fps=30 width=960 height=540 views=npc distance=3 rise=1.2 angle=90
+npc-tk-throw speed=3
+await-log 3 KNOCKED DOWN | HumanMale
+await-log 10 | lies still, pins fade in over
+await-log 6 | done
+await-log 5 s later: its legs turned
+wait 1
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+wait 1
+
+spawn-npc HumanMale distance=2 angle=-70 facing=0 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+record-start return-b1 fps=30 width=960 height=540 views=npc distance=3 rise=1.2 angle=90
+npc-tk-throw speed=4
+wait 1.2
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+await-log 10 | lies still, pins fade in over
+await-log 6 | done
+await-log 5 s later: its legs turned
+wait 1
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+wait 1
+
+spawn-npc HumanMale distance=2 angle=0 facing=0 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+record-start return-b2 fps=30 width=960 height=540 views=npc distance=3 rise=1.2 angle=90
+npc-tk-throw speed=4
+wait 1.2
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+await-log 10 | lies still, pins fade in over
+await-log 6 | done
+await-log 5 s later: its legs turned
+wait 1
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+wait 1
+
+spawn-npc HumanMale distance=2 angle=-140 facing=0 brain=HumanMedium container=CivilianMeleeSword
+wait 0.5
+mark
+record-start return-b3 fps=30 width=960 height=540 views=npc distance=3 rise=1.2 angle=90
+npc-tk-throw speed=4
+wait 1.2
+hit-npc LeftFoot type=Slash
+expect-log [AchillesTendon] COLLAPSE
+await-log 10 | lies still, pins fade in over
+await-log 6 | done
+await-log 5 s later: its legs turned
+wait 1
+record-stop
+hit-npc Head type=Slash damage=999 by=held item=SwordShortCommon
+expect-npc state Dead within=3
+
+
+expect-no-log (REVERSED)
+expect-no-log SWUNG OVER ITS HIPS
+expect-no-log Exception
+quit
